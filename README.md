@@ -32,11 +32,27 @@ Supabase, para verificar o TLS) e `ALLOWED_ORIGINS` (domínios extras, separados
 Limite honesto: código que roda no navegador sempre pode ser lido por quem insiste (com ou sem IA). A ofuscação só
 encarece isso; o que garante a integridade do progresso é a validação no servidor.
 
+## Ranking
+
+Aba **Ranking** (Geral, Por fase e Infinito) e **pódio (top 3)** em cada fase, no modo infinito e na tela de resultado.
+Tudo vem de partidas **verificadas pelo servidor**; o navegador nunca envia tempo nem wave para o ranking.
+
+| Ranking | Critério |
+|---|---|
+| Por fase (por dificuldade) | menor **tempo de jogo** para vencer; vale a melhor marca de cada jogador |
+| Geral (por dificuldade) | mais fases da campanha vencidas; empate pelo **menor tempo médio** das melhores marcas de cada fase |
+| Infinito (por mapa ou todos) | maior **wave** alcançada; empate pelo menor tempo. Partida abandonada vale a wave em que o jogador parou |
+
+- O tempo é o tempo de jogo simulado (`sim_steps / 60`): a pausa não conta e a velocidade 2×/3× não altera a marca.
+- Aparecem só nick, posição e marca (nunca IP). Jogadores banidos ficam fora.
+- Não há tabela nova: as consultas usam `labdefense.matches`. Opcional: `server/migrations/ranking-index.sql`.
+- API: `GET /api/ranking?view=stage|overall|endless` (exige sessão; `limit` até 50).
+
 ## Dados pessoais (LGPD)
 
 O servidor registra **nick** e **endereço IP** (criação da conta, último acesso e histórico de IPs por jogador), usados
-para segurança e prevenção de trapaças. O aviso aparece na tela de entrada. A função `labdefense.purge_old_ip_data()`
-apaga registros de IP e eventos com mais de 180 dias.
+para segurança e prevenção de trapaças. O **nick e as marcas aparecem no ranking público**; o IP nunca é exibido. O aviso
+aparece na tela de entrada. A função `labdefense.purge_old_ip_data()` apaga registros de IP e eventos com mais de 180 dias.
 
 ## Estrutura
 
@@ -44,6 +60,6 @@ apaga registros de IP e eventos com mais de 180 dias.
 src/game/        jogo (dados, engine determinística, replay, progresso, render, áudio, telas)
 src/game/net/    cliente da API
 src/security/    endurecimento do navegador
-server/          API (sessão por nick, perfil, partidas com re-simulação), acesso ao PostgreSQL, esquema SQL
+server/          API (sessão por nick, perfil, partidas com re-simulação, ranking), acesso ao PostgreSQL, esquema SQL
 scripts/         empacotamento das funções (build-api) e servidor local (dev-api)
 ```

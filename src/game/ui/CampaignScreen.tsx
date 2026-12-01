@@ -9,6 +9,7 @@ import { isDifficultyUnlocked, isStageUnlocked, nextCampaignStage } from '../pro
 import { session, useSession } from '../session';
 import type { Difficulty, EnemyId } from '../types';
 import { EnemyIcon, MapPreview, Stars, UnitIcon } from './common';
+import { Podium } from './Podium';
 import { Button } from '../../components/ui';
 
 export function stageEnemies(stage: StageDef, difficulty: Difficulty = 'normal'): EnemyId[] {
@@ -100,6 +101,7 @@ export function StageDetail({ stage }: { stage: StageDef }) {
             </span>
           )}
         </div>
+        <Podium stageId={stage.id} difficulty={diff} />
         {mods.length > 0 && (
           <>
             <div className="gd-sub">Modificadores ativos</div>

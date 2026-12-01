@@ -13,6 +13,7 @@ import { isStageUnlocked } from '../progress/profile';
 import { session, useSession } from '../session';
 import type { UnitId } from '../types';
 import { fmt, Stars, UnitIcon } from './common';
+import { Podium } from './Podium';
 import { Button } from '../../components/ui';
 
 function Quiz({ quizId }: { quizId: string }) {
@@ -232,6 +233,12 @@ export function ResultScreen() {
           </ul>
         </section>
       </div>
+
+      {(endless || (report.won && report.difficulty)) && (
+        <section className="gd-card">
+          {endless ? <Podium endlessMap={stage.map} /> : <Podium stageId={stage.id} difficulty={report.difficulty!} />}
+        </section>
+      )}
 
       {endless && report.capsules.length > 0 && (
         <section className="gd-card">

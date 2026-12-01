@@ -122,9 +122,9 @@ export function NickScreen() {
         <p className="gd-login__privacy">
           <ShieldCheck size={14} />
           <span>
-            Ao entrar, o servidor registra o seu <strong>nick</strong> e o <strong>endereço IP</strong> da conexão, usados apenas para
-            segurança, prevenção de trapaças e limite de abusos. Registros de IP são apagados após 180 dias. O progresso fica salvo no
-            servidor e é validado por ele.
+            Ao entrar, o servidor registra o seu <strong>nick</strong> e o <strong>endereço IP</strong> da conexão. O IP é usado apenas
+            para segurança, prevenção de trapaças e limite de abusos (e apagado após 180 dias). O <strong>nick e as suas marcas aparecem
+            no ranking público</strong>; o IP nunca é exibido. O progresso fica salvo no servidor e é validado por ele.
           </span>
         </p>
       </form>

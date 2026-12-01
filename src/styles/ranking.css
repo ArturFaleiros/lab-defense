@@ -1,0 +1,204 @@
+/* Ranking: aba, tabela e pódio das fases */
+
+.gd-rk__medal--1 {
+  color: var(--amber);
+  filter: drop-shadow(0 0 6px rgba(242, 191, 74, 0.45));
+}
+.gd-rk__medal--2 {
+  color: #c3cfdd;
+}
+.gd-rk__medal--3 {
+  color: var(--copper);
+}
+.gd-rk__pos {
+  color: var(--text-3);
+  font-size: 0.8rem;
+}
+.gd-rk__title-icon {
+  color: var(--amber);
+  vertical-align: -3px;
+  margin-right: 0.3rem;
+}
+
+/* ---------- pódio (fase, infinito, resultado) ---------- */
+.gd-podium {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0.9rem 0 0.4rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--r);
+  background: var(--inset);
+  border: 1px solid var(--border);
+}
+.gd-podium__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.gd-podium__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+}
+.gd-podium__title svg {
+  color: var(--amber);
+}
+.gd-podium__state {
+  margin: 0.1rem 0;
+  font-size: 0.82rem;
+}
+.gd-podium__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.gd-podium__item {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+.gd-podium__item--1 {
+  border-color: rgba(242, 191, 74, 0.5);
+  background: linear-gradient(90deg, rgba(242, 191, 74, 0.1), var(--panel) 70%);
+}
+.gd-podium__item--2 {
+  border-color: rgba(195, 207, 221, 0.35);
+}
+.gd-podium__item--3 {
+  border-color: rgba(201, 138, 75, 0.4);
+}
+.gd-podium__item.is-me {
+  outline: 1px solid var(--accent-line);
+  background: var(--accent-soft);
+}
+.gd-podium__nick {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.gd-podium__nick em,
+.gd-rktable em {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--accent);
+  font-size: 0.78rem;
+}
+.gd-podium__me {
+  margin: 0.1rem 0 0;
+  font-size: 0.82rem;
+  color: var(--text-2);
+}
+
+/* ---------- tela de ranking ---------- */
+.gd-rk {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+.gd-rk__filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+}
+.gd-rk__field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.gd-rk__field span {
+  font-size: 0.78rem;
+  color: var(--text-3);
+  font-weight: 600;
+}
+.gd-rk__field .select {
+  max-width: min(60vw, 26rem);
+}
+.gd-rk__state {
+  margin: 0.4rem 0;
+}
+.gd-rk__foot {
+  margin: 0;
+  font-size: 0.8rem;
+}
+.gd-rktable__wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+}
+.gd-rktable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+.gd-rktable th,
+.gd-rktable td {
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  white-space: nowrap;
+}
+.gd-rktable thead th {
+  position: sticky;
+  top: 0;
+  background: var(--panel-2);
+  color: var(--text-3);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+}
+.gd-rktable tbody tr + tr td {
+  border-top: 1px solid var(--border);
+}
+.gd-rktable__rank {
+  width: 3rem;
+}
+.gd-rktable__nick {
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.gd-rktable .gd-rktable__num {
+  text-align: right;
+}
+.gd-rktable tr.is-me td {
+  background: var(--accent-soft);
+}
+.gd-rktable__r1 td {
+  background: rgba(242, 191, 74, 0.07);
+}
+.gd-rktable tr.is-me.gd-rktable__r1 td {
+  background: var(--accent-soft);
+}
+.gd-rktable__gap td {
+  text-align: center !important;
+  color: var(--text-4);
+  letter-spacing: 0.3em;
+  padding: 0.15rem 0 !important;
+}
+
+@media (max-width: 640px) {
+  .gd-rk__field .select {
+    max-width: 62vw;
+  }
+  .gd-podium__item {
+    grid-template-columns: 1.6rem minmax(0, 1fr) auto;
+  }
+  .gd-podium__item > .gd-muted {
+    display: none;
+  }
+}

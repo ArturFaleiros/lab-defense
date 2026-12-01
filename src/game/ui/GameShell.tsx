@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { ArrowLeft, Award, BookOpen, Boxes, Gamepad2, Home, Map as MapIcon, Settings, Swords } from 'lucide-react';
+import { ArrowLeft, Award, BookOpen, Boxes, Gamepad2, Home, Map as MapIcon, Settings, Swords, Trophy } from 'lucide-react';
 import { GameLogo } from './GameLogo';
 import { AccessCodeNotice, NickScreen } from './NickScreen';
 import { levelInfo } from '../progress/profile';
@@ -15,6 +15,7 @@ import { UnitsScreen } from './UnitsScreen';
 import { AchievementsScreen } from './AchievementsScreen';
 import { KnowledgeScreen } from './KnowledgeScreen';
 import { SettingsScreen } from './SettingsScreen';
+import { RankingScreen } from './RankingScreen';
 
 const NAV: { id: Screen['id']; label: string; icon: React.ReactNode }[] = [
   { id: 'menu', label: 'Início', icon: <Home /> },
@@ -22,6 +23,7 @@ const NAV: { id: Screen['id']; label: string; icon: React.ReactNode }[] = [
   { id: 'modes', label: 'Modos', icon: <Swords /> },
   { id: 'units', label: 'Unidades', icon: <Boxes /> },
   { id: 'achievements', label: 'Conquistas', icon: <Award /> },
+  { id: 'ranking', label: 'Ranking', icon: <Trophy /> },
   { id: 'knowledge', label: 'Base técnica', icon: <BookOpen /> },
   { id: 'settings', label: 'Ajustes', icon: <Settings /> },
 ];
@@ -126,6 +128,7 @@ export function GameShell({ onBack, backLabel, brand = 'EMLab Defense' }: { onBa
         {s.screen.id === 'result' && <ResultScreen />}
         {s.screen.id === 'units' && <UnitsScreen initial={s.screen.unit} />}
         {s.screen.id === 'achievements' && <AchievementsScreen />}
+        {s.screen.id === 'ranking' && <RankingScreen initial={s.screen} />}
         {s.screen.id === 'knowledge' && <KnowledgeScreen initial={s.screen.tab} />}
         {s.screen.id === 'settings' && <SettingsScreen />}
       </div>

@@ -34,6 +34,7 @@ import {
 import type { Difficulty, LoadoutEntry, MapId, TraitId, UnitId } from '../src/game/types';
 import { getDb, type Queryer } from './db';
 import { HttpError, assertSameOrigin, clientIp, errorResponse, json, readCookie, readJson, sessionCookie, validateNick } from './http';
+import { loadRanking, parseRankingQuery } from './ranking';
 
 /* ====================================================================== */
 /* Infra                                                                   */
@@ -140,7 +141,7 @@ function newSecret(): string {
 /* Rotas                                                                   */
 /* ====================================================================== */
 
-export type Route = 'session' | 'me' | 'profile' | 'match' | 'status';
+export type Route = 'session' | 'me' | 'profile' | 'match' | 'status' | 'ranking';
 
 const LIMITS = { session: 2_048, profile: 4_096, match: 1_500_000 };
 
@@ -168,6 +169,16 @@ export async function handle(route: Route, req: Request, socketIp?: string): Pro
         const p = await authenticate(db, req);
         if (p?.banned) throw bannedError('player', p.ban_reason);
         return json(200, { ok: true, session: !!p });
+      }
+      case 'ranking': {
+        if (req.method !== 'GET') break;
+        const query = parseRankingQuery(new URL(req.url).searchParams);
+        return await db.tx(async (q) => {
+          await assertIpAllowed(q, ip);
+          const player = await requirePlayer(q, req, ip);
+          await limit(q, { kind: 'ranking', ip, playerId: player.id, max: 120, seconds: 60, by: 'player' });
+          return json(200, await loadRanking(q, query, player.id));
+        });
       }
       case 'session':
         if (req.method === 'DELETE') return json(200, { ok: true }, { 'set-cookie': sessionCookie(null) });
@@ -490,7 +501,8 @@ async function finishMatch(req: Request, ip: string | null, body: Record<string,
       report = { ...r.report, achievements: [...achievements, ...r.report.achievements], capsuleGrants };
     }
     await saveProfileFor(q, player.id, profile, rev);
-    const result = { won, waves, kills: engine.stats.kills, leaks: engine.stats.leaks, xp: report?.xp ?? 0, ec: report?.ec ?? 0, capsules: capsules.length, mismatch };
+    // `time`: tempo de jogo simulado (base do ranking; vem da re-simulação, nunca do navegador)
+    const result = { won, waves, time: Math.round(engine.time * 100) / 100, kills: engine.stats.kills, leaks: engine.stats.leaks, xp: report?.xp ?? 0, ec: report?.ec ?? 0, capsules: capsules.length, mismatch };
     await q.query('update labdefense.matches set status = $2, finished_at = now(), sim_steps = $3, result = $4 where id = $1', [
       matchId,
       abandon ? 'abandoned' : 'verified',

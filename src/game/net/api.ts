@@ -5,6 +5,7 @@
 import type { LogEntry } from '../engine/replay';
 import type { CapsuleRoll } from '../progress/capsules';
 import type { MatchSummary, Profile, RewardReport } from '../progress/profile';
+import type { RankingResponse } from '../progress/ranking';
 import type { Difficulty, LoadoutEntry, TraitId, UnitId } from '../types';
 
 export class ApiError extends Error {
@@ -75,6 +76,7 @@ export interface FinishResponse extends PlayerResponse {
 }
 
 export const api = {
+  ranking: (params: Record<string, string | number>) => req<RankingResponse>(`ranking?${new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]))}`, 'GET'),
   status: () => req<{ ok: true; session: boolean }>('status', 'GET', undefined, 8_000),
   me: () => req<PlayerResponse | { nick: null }>('me', 'GET'),
   enter: (nick: string, code?: string) => req<PlayerResponse>('session', 'POST', { nick, code: code || undefined }),

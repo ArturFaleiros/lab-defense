@@ -18,6 +18,9 @@
     },
     "api/status.js": {
       "maxDuration": 10
+    },
+    "api/ranking.js": {
+      "maxDuration": 10
     }
   },
   "headers": [

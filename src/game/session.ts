@@ -8,6 +8,7 @@ import { GameEngine } from './engine/GameEngine';
 import { attachRecorder, matchRng, type LogEntry } from './engine/replay';
 import { buildConfig, endlessStage, isEndless } from './engine/setup';
 import { api, ApiError, type PlayerResponse } from './net/api';
+import { invalidateRankings } from './net/rankingCache';
 import { resolveCapsule, type CapsuleContent, type CapsuleRoll } from './progress/capsules';
 import { defaultProfile, ownedSecrets, type MatchSummary, type Profile, type RewardReport } from './progress/profile';
 import type { Difficulty, MapId, TraitId, UnitId } from './types';
@@ -30,6 +31,7 @@ export type Screen =
   | { id: 'result' }
   | { id: 'units'; unit?: UnitId }
   | { id: 'achievements' }
+  | { id: 'ranking'; tab?: 'geral' | 'fase' | 'infinito'; stage?: string; difficulty?: Difficulty; map?: MapId | 'all' }
   | { id: 'knowledge'; tab?: 'unidades' | 'inimigos' | 'modificadores' | 'sinergias' | 'glossario' | 'formulas' }
   | { id: 'settings' };
 
@@ -379,10 +381,15 @@ class GameSession extends Store<SessionState> {
     if (!a || a.sent) return;
     a.sent = true;
     if (!a.engine.stats.capsules.some((c) => c.got)) {
-      void api.finishMatch({ matchId: a.matchId, log: a.log, steps: a.engine.steps }, true).catch(() => undefined);
+      // o infinito conta a wave em que a pessoa parou: o ranking pode ter mudado
+      void api
+        .finishMatch({ matchId: a.matchId, log: a.log, steps: a.engine.steps }, true)
+        .then(() => invalidateRankings())
+        .catch(() => undefined);
       return;
     }
     const r = await this.act(() => api.finishMatch({ matchId: a.matchId, log: a.log, steps: a.engine.steps }, true));
+    invalidateRankings();
     if (r?.capsules.length) this.toast(`Cápsulas confirmadas pelo servidor: +${r.capsules.reduce((n, c) => n + c.ec, 0)} EC`, 'ok');
   }
 
@@ -405,6 +412,7 @@ class GameSession extends Store<SessionState> {
     this.set({ busy: 'verify' });
     try {
       const r = await api.finishMatch({ matchId: a.matchId, log: a.log, steps: engine.steps, claimed: { won, waves, kills: engine.stats.kills } });
+      invalidateRankings();
       this.applyPlayer(r, r.report?.achievements);
       this.set({ summary: r.summary, report: r.report, capsule: null, screen: { id: 'result' } });
       if (r.mismatch) this.toast('O resultado registrado é o calculado pelo servidor.', 'warn');

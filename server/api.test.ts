@@ -18,12 +18,12 @@ beforeAll(async () => {
   setDb(db);
 }, 60_000);
 
-async function call(route: Route, body: unknown, o: { cookie?: string; origin?: string | null; method?: string; ip?: string } = {}) {
+async function call(route: Route, body: unknown, o: { cookie?: string; origin?: string | null; method?: string; ip?: string; query?: string } = {}) {
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   if (o.origin !== null) headers.origin = o.origin ?? ORIGIN;
   if (o.cookie) headers.cookie = o.cookie;
   const method = o.method ?? (body === undefined ? 'GET' : 'POST');
-  const res = await handle(route, new Request(`${ORIGIN}/api/${route}`, { method, headers, body: method === 'GET' ? undefined : JSON.stringify(body) }), o.ip ?? '203.0.113.7');
+  const res = await handle(route, new Request(`${ORIGIN}/api/${route}${o.query ?? ''}`, { method, headers, body: method === 'GET' ? undefined : JSON.stringify(body) }), o.ip ?? '203.0.113.7');
   const setCookie = res.headers.get('set-cookie');
   return { status: res.status, data: (await res.json()) as any, cookie: setCookie ? setCookie.split(';')[0] : undefined };
 }
@@ -103,6 +103,101 @@ describe('sessão por nick', () => {
   });
 });
 
+describe('ranking', () => {
+  let seq = 0;
+  /** Cria um jogador e partidas já verificadas (tempo em segundos; waves no infinito). */
+  async function seed(nick: string, rows: { stage: string; diff?: string | null; status?: string; won?: boolean; time: number; waves?: number }[], banned = false) {
+    const p = await raw.query<{ id: string }>(
+      `insert into labdefense.players (nick, nick_key, token_hash, banned) values ($1, $2, '\\x00', $3) returning id`,
+      [nick, nick.toLowerCase(), banned],
+    );
+    for (const r of rows) {
+      await raw.query(
+        `insert into labdefense.matches (player_id, stage_id, difficulty, seed, loadout, status, started_at, finished_at, sim_steps, result)
+         values ($1, $2, $3, 1, '{}', $4, now() - interval '1 hour', now() - make_interval(secs => $7), $5, $6)`,
+        [p.rows[0].id, r.stage, r.diff === undefined ? 'impossivel' : r.diff, r.status ?? 'verified', Math.round(r.time * 60), JSON.stringify({ won: r.won ?? true, waves: r.waves ?? 10, time: r.time }), 1000 - seq++],
+      );
+    }
+  }
+  const mine = (data: any) => (data.entries as { nick: string }[]).filter((e) => e.nick.startsWith('Rk'));
+
+  it('por fase: menor tempo vence, vale a melhor marca de cada jogador e banidos ficam de fora', async () => {
+    await seed('RkLento', [{ stage: '2-1', time: 300 }]);
+    await seed('RkRapido', [{ stage: '2-1', time: 120.5 }, { stage: '2-1', time: 200 }]);
+    await seed('RkMedio', [{ stage: '2-1', time: 200 }, { stage: '2-1', diff: 'normal', time: 50 }]);
+    await seed('RkDerrota', [{ stage: '2-1', time: 10, won: false }]);
+    await seed('RkAbandono', [{ stage: '2-1', time: 10, status: 'abandoned' }]);
+    await seed('RkBanido', [{ stage: '2-1', time: 5 }], true);
+    const { cookie } = await newPlayer('RkViewer');
+    const r = await call('ranking', undefined, { cookie, query: '?view=stage&stage=2-1&difficulty=impossivel&limit=50' });
+    expect(r.status).toBe(200);
+    expect(mine(r.data).map((e: any) => [e.nick, e.time])).toEqual([['RkRapido', 120.5], ['RkMedio', 200], ['RkLento', 300]]);
+    expect(r.data.entries.map((e: any) => e.rank)).toEqual([1, 2, 3]);
+    expect(r.data.total).toBe(3);
+    expect(r.data.me).toBeNull();
+    // cada dificuldade tem o seu ranking
+    const n = await call('ranking', undefined, { cookie, query: '?view=stage&stage=2-1&difficulty=normal' });
+    expect(mine(n.data).map((e: any) => e.nick)).toEqual(['RkMedio']);
+    // nada além de nick, posição e marca
+    expect(Object.keys(r.data.entries[0]).sort()).toEqual(['me', 'nick', 'rank', 'time']);
+  });
+
+  it('mostra a posição do próprio jogador mesmo fora do topo', async () => {
+    const { cookie } = await newPlayer('RkUltimo');
+    await raw.query(
+      `insert into labdefense.matches (player_id, stage_id, difficulty, seed, loadout, status, sim_steps, result)
+       select id, '2-1', 'impossivel', 1, '{}', 'verified', 600000, '{"won":true,"waves":10}' from labdefense.players where nick_key = 'rkultimo'`,
+    );
+    const r = await call('ranking', undefined, { cookie, query: '?view=stage&stage=2-1&difficulty=impossivel&limit=2' });
+    expect(r.data.entries).toHaveLength(2);
+    expect(r.data.me).toMatchObject({ nick: 'RkUltimo', rank: 4, me: true, time: 10000 });
+    expect(r.data.total).toBe(4);
+  });
+
+  it('geral: mais fases vencidas primeiro, depois menor tempo médio', async () => {
+    await seed('RkTres', [{ stage: '1-1', diff: 'dificil', time: 100 }, { stage: '1-2', diff: 'dificil', time: 200 }, { stage: '1-3', diff: 'dificil', time: 300 }]);
+    await seed('RkTresLento', [{ stage: '1-1', diff: 'dificil', time: 400 }, { stage: '1-2', diff: 'dificil', time: 400 }, { stage: '1-3', diff: 'dificil', time: 400 }]);
+    await seed('RkUmaRapida', [{ stage: '1-1', diff: 'dificil', time: 10 }, { stage: '1-1', diff: 'dificil', time: 30 }]);
+    await seed('RkNormal', [{ stage: '1-1', diff: 'normal', time: 1 }]);
+    const { cookie } = await newPlayer('RkViewer2');
+    const r = await call('ranking', undefined, { cookie, query: '?view=overall&difficulty=dificil&limit=50' });
+    expect(r.status).toBe(200);
+    expect(mine(r.data).map((e: any) => [e.nick, e.cleared, e.avgTime, e.totalTime])).toEqual([
+      ['RkTres', 3, 200, 600],
+      ['RkTresLento', 3, 400, 1200],
+      ['RkUmaRapida', 1, 10, 10],
+    ]);
+    expect(r.data.campaignStages).toBeGreaterThan(10);
+  });
+
+  it('infinito: maior wave (inclui partida abandonada), desempate pelo menor tempo, filtro por mapa', async () => {
+    await seed('RkW40', [{ stage: 'E-ponte', diff: null, status: 'verified', won: false, waves: 40, time: 900 }, { stage: 'E-placa', diff: null, status: 'abandoned', won: false, waves: 12, time: 100 }]);
+    await seed('RkW40Rapido', [{ stage: 'E-ponte', diff: null, status: 'abandoned', won: false, waves: 40, time: 700 }]);
+    await seed('RkW25', [{ stage: 'E-placa', diff: null, status: 'abandoned', won: false, waves: 25, time: 500 }]);
+    await seed('RkZero', [{ stage: 'E-placa', diff: null, status: 'abandoned', won: false, waves: 0, time: 5 }]);
+    await seed('RkAberta', [{ stage: 'E-placa', diff: null, status: 'open', won: false, waves: 99, time: 5 }]);
+    const { cookie } = await newPlayer('RkViewer3');
+    const all = await call('ranking', undefined, { cookie, query: '?view=endless&map=all&limit=50' });
+    expect(all.status).toBe(200);
+    expect(mine(all.data).map((e: any) => [e.nick, e.waves, e.map, e.time])).toEqual([
+      ['RkW40Rapido', 40, 'ponte', 700],
+      ['RkW40', 40, 'ponte', 900],
+      ['RkW25', 25, 'placa', 500],
+    ]);
+    const placa = await call('ranking', undefined, { cookie, query: '?view=endless&map=placa&limit=50' });
+    expect(mine(placa.data).map((e: any) => [e.nick, e.waves])).toEqual([['RkW25', 25], ['RkW40', 12]]);
+  });
+
+  it('exige sessão, só aceita GET e valida os parâmetros', async () => {
+    const { cookie } = await newPlayer('RkViewer4');
+    expect((await call('ranking', undefined, { query: '?view=overall' })).status).toBe(401);
+    expect((await call('ranking', {}, { cookie, method: 'POST', query: '?view=overall' })).status).toBe(405);
+    for (const q of ['', '?view=x', '?view=stage&stage=9-9', '?view=stage&stage=E-placa', '?view=stage&stage=1-1&difficulty=facil', "?view=endless&map=x'--", '?view=overall&difficulty=;drop']) {
+      expect((await call('ranking', undefined, { cookie, query: q })).status, q).toBe(400);
+    }
+  });
+});
+
 describe('banimento', () => {
   it('jogador banido vê o motivo e não joga mais (mesmo com o cookie)', async () => {
     const { cookie } = await newPlayer('Trapaceiro');
@@ -156,13 +251,21 @@ describe('banimento', () => {
 describe('partidas verificadas pelo servidor', () => {
   it('vitória legítima é re-simulada e recompensada', async () => {
     const { cookie } = await newPlayer('Jogador1');
-    const { fin, eng } = await playMatch(cookie, '1-1');
+    const { start, fin, eng } = await playMatch(cookie, '1-1');
     expect(eng.phase).toBe('won');
     expect(fin.status).toBe(200);
     expect(fin.data.mismatch).toBe(false);
     expect(fin.data.summary.won).toBe(true);
     expect(fin.data.report.ec).toBeGreaterThan(0);
     expect(fin.data.profile.stages['1-1'].cleared).toBe(true);
+    // o servidor grava o tempo de jogo simulado (base do ranking)
+    const row = await raw.query<{ t: number; steps: number }>(`select (result->>'time')::float8 as t, sim_steps as steps from labdefense.matches where id = $1`, [start.matchId]);
+    expect(row.rows[0].t).toBeCloseTo(row.rows[0].steps / 60, 1);
+    expect(row.rows[0].t).toBeGreaterThan(30);
+    const rk = await call('ranking', undefined, { cookie, query: '?view=stage&stage=1-1&difficulty=normal&limit=50' });
+    expect(rk.status).toBe(200);
+    expect(rk.data.me).toMatchObject({ nick: 'Jogador1', me: true });
+    expect(rk.data.me.time).toBeCloseTo(row.rows[0].t, 1);
   }, 60_000);
 
   it('não aceita a mesma partida duas vezes', async () => {

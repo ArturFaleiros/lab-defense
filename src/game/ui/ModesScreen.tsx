@@ -8,6 +8,7 @@ import { session, useSession } from '../session';
 import type { MapId } from '../types';
 import { StageDetail } from './CampaignScreen';
 import { MapPreview } from './common';
+import { Podium } from './Podium';
 import { Button } from '../../components/ui';
 
 const EXTRA = STAGES.filter((s) => s.mode !== 'campaign');
@@ -49,6 +50,7 @@ export function ModesScreen() {
                   </button>
                 ))}
               </div>
+              <Podium endlessMap={map} />
               <Button variant="primary" icon={<Play />} onClick={() => session.go({ id: 'loadout', stageId: `${ENDLESS_PREFIX}${map}` })}>
                 Preparar equipe — {MAPS[map].name}
               </Button>
