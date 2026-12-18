@@ -109,7 +109,6 @@ export function sessionCookie(value: string | null): string {
 /* ---------------- Nick ---------------- */
 
 const RESERVED = new Set(['admin', 'administrador', 'adm', 'moderador', 'mod', 'root', 'sistema', 'system', 'suporte', 'staff', 'emlab', 'labdefense', 'null', 'undefined']);
-const OFFENSIVE = new Set(['porra', 'caralho', 'puta', 'puto', 'merda', 'buceta', 'viado', 'fdp', 'pqp', 'cu', 'piroca', 'pinto', 'cacete', 'arrombado', 'vagabunda', 'vadia', 'corno', 'bosta', 'nazi', 'hitler']);
 
 /** Normaliza e valida o nick. Retorna { nick, key } ou lança HttpError(400). */
 export function validateNick(raw: unknown): { nick: string; key: string } {
@@ -123,6 +122,5 @@ export function validateNick(raw: unknown): { nick: string; key: string } {
   const tokens = plain.split(/[^a-z0-9]+/).filter(Boolean);
   const squashed = plain.replace(/[^a-z0-9]/g, '');
   if (RESERVED.has(squashed) || tokens.some((t) => RESERVED.has(t))) throw new HttpError(400, 'nick', 'Este nick é reservado.');
-  if (tokens.some((t) => OFFENSIVE.has(t)) || OFFENSIVE.has(squashed)) throw new HttpError(400, 'nick', 'Escolha outro nick.');
   return { nick, key };
 }

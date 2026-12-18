@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Check, Coins, FastForward, Heart, ListTree, LogOut, Pause, Play, RotateCcw, Skull, Waves, X, Zap } from 'lucide-react';
-import { registerTickable, unregisterTickable } from '../../simulations/engine';
 import { DIFFICULTIES, MODIFIERS } from '../data/difficulty';
 import { ENEMIES } from '../data/enemies';
 import { RARITIES, UNITS } from '../data/units';
 import type { GameEngine } from '../engine/GameEngine';
 import { placeCost } from '../engine/stats';
-import { Renderer, type RenderUi } from '../render/renderer';
+import { useBoard } from './useBoard';
 import { session, useEngineVersion, useSession } from '../session';
 import type { EnemyId, TargetPriority, UnitId, Vec } from '../types';
 import { CAPSULE_TABLE, PITY_LIMIT, pityRemaining } from '../progress/capsules';
@@ -108,7 +107,7 @@ function Hud({
           disabled={!eng.canCallWave}
           onClick={() => eng.startWave()}
           title="Próxima onda (N)"
-          className={eng.phase === 'prep' ? 'gd-pulse' : ''}
+          className={`gd-wavebtn${eng.phase === 'prep' ? ' gd-pulse' : ''}`}
         >
           {label}
           {eng.phase === 'prep' && eng.autoStart && eng.wave >= 0 ? ` (${Math.ceil(eng.prepTimer)} s)` : ''}
@@ -124,12 +123,12 @@ function Hud({
 }
 
 /** Dificuldade, modificadores ativos (com tempo) e avisos de economia. */
-function ModBar({ eng }: { eng: GameEngine }) {
+export function ModBar({ eng }: { eng: GameEngine }) {
   const d = eng.config.difficulty;
   if (!d && eng.time >= eng.incomeHaltUntil) return null;
   const dd = d ? DIFFICULTIES[d] : null;
   return (
-    <div className="gd-modbar">
+    <div className={`gd-modbar${d ? (eng.modifiers.length ? '' : ' is-slim') : ' is-float'}`}>
       {dd && (
         <span className="gd-diffbadge" style={{ ['--diff' as string]: dd.color }} title={dd.desc}>
           {dd.name}
@@ -261,7 +260,7 @@ function CapsuleOverlay() {
   );
 }
 
-function BossBar({ eng }: { eng: GameEngine }) {
+export function BossBar({ eng }: { eng: GameEngine }) {
   const b = eng.boss;
   if (!b) return null;
   const phases = b.def.behavior.phases ?? [];
@@ -323,9 +322,7 @@ function UnitBar({ eng, placing, onPick }: { eng: GameEngine; placing: UnitId | 
 export function MatchScreen({ engine: eng, onExit }: { engine: GameEngine; onExit: () => void }) {
   useEngineVersion(eng);
   const capsuleOpen = !!useSession().capsule;
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const rendererRef = useRef<Renderer | null>(null);
+  const { wrapRef, canvasRef, rendererRef, ui } = useBoard(eng);
   const [placing, setPlacing] = useState<UnitId | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [touchGhost, setTouchGhost] = useState<Vec | null>(null);
@@ -335,7 +332,6 @@ export function MatchScreen({ engine: eng, onExit }: { engine: GameEngine; onExi
   const [multi, setMulti] = useState<number[]>([]);
   /* §11.1: apresentação dos modificadores antes do Difícil e do Impossível */
   const [intro, setIntro] = useState(() => eng.modifiers.length > 0 && eng.wave < 0 && !!eng.config.difficulty);
-  const ui = useRef<RenderUi>({ placing: null, ghost: null, ghostOk: false, ghostReason: '', selected: null, hover: null, multi: [] });
 
   ui.current.placing = placing;
   ui.current.selected = selected;
@@ -347,25 +343,6 @@ export function MatchScreen({ engine: eng, onExit }: { engine: GameEngine; onExi
     eng.setPaused(true);
     return () => eng.setPaused(false);
   }, [intro, eng]);
-
-  // canvas: ajuste de tamanho
-  useLayoutEffect(() => {
-    const canvas = canvasRef.current!;
-    const wrap = wrapRef.current!;
-    const r = new Renderer(canvas);
-    rendererRef.current = r;
-    const ro = new ResizeObserver(() => r.fit(wrap.clientWidth, wrap.clientHeight));
-    ro.observe(wrap);
-    r.fit(wrap.clientWidth, wrap.clientHeight);
-    return () => ro.disconnect();
-  }, []);
-
-  // desenho a cada quadro, no mesmo ticker global que avança a engine
-  useEffect(() => {
-    const drawer = { tick: () => rendererRef.current?.draw(eng, ui.current) };
-    registerTickable(drawer);
-    return () => unregisterTickable(drawer);
-  }, [eng]);
 
   // unidade selecionada que foi vendida
   const sel = selected !== null ? eng.unit(selected) : undefined;

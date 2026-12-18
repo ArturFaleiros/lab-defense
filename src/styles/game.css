@@ -1122,6 +1122,12 @@
   gap: 0.4rem;
   flex-wrap: wrap;
 }
+/* largura estável: o rótulo muda durante a onda e não pode quebrar o HUD */
+.gd-wavebtn {
+  min-width: 15rem;
+  justify-content: center;
+  white-space: nowrap;
+}
 .gd-auto {
   display: inline-flex;
   align-items: center;
@@ -1161,7 +1167,76 @@
   border-left: 1px solid var(--border);
   background: rgba(11, 17, 26, 0.85);
   overflow-y: auto;
+  overflow-x: hidden;
+  min-width: 0;
   padding: 0.85rem;
+}
+/* painel da unidade: conteúdo rola em cima, melhoria fica ancorada embaixo */
+.gd-side:has(> .gd-unitpanel) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+.gd-unitpanel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.gd-unitpanel__scroll {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.gd-dock {
+  flex: none;
+  height: 10.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.55rem 0.85rem;
+  border-top: 1px solid var(--border-2);
+  background: var(--inset);
+}
+.gd-dock .gd-upgrade__title > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gd-dock .gd-upgrade__title svg {
+  flex: none;
+}
+.gd-dock__why {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  font-size: 0.74rem;
+  color: var(--text-3);
+}
+.gd-dock__why p {
+  margin: 0 0 0.3rem;
+}
+.gd-dock__act {
+  display: flex;
+  gap: 0.35rem;
+}
+.gd-dock__act .btn {
+  flex: 1;
+  min-width: 0;
+  justify-content: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.gd-dock .gd-maxed {
+  margin: auto;
 }
 .gd-sideinfo .gd-h3 {
   margin-top: 0.9rem;
@@ -1423,6 +1498,7 @@
 }
 .gd-stats {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 0.8rem;
 }
@@ -1439,8 +1515,12 @@
 }
 .gd-stats td {
   text-align: right;
-  padding: 0.22rem 0 0.22rem 0.5rem;
-  white-space: nowrap;
+  padding: 0.22rem 0 0.22rem 0.4rem;
+  vertical-align: top;
+}
+.gd-stats th {
+  width: 40%;
+  vertical-align: top;
 }
 .gd-stats tr + tr {
   border-top: 1px dashed var(--border);
@@ -2199,6 +2279,21 @@
     width: auto;
     border-left: 0;
     border-top: 1px solid var(--border);
+    overflow: visible;
+  }
+  /* no celular a página rola e a melhoria gruda no rodapé */
+  .gd-side:has(> .gd-unitpanel) {
+    overflow: visible;
+    flex: none;
+  }
+  .gd-unitpanel__scroll {
+    overflow: visible;
+  }
+  .gd-dock {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    background: var(--panel);
   }
   .gd-unitbar {
     justify-content: flex-start;
@@ -2422,9 +2517,33 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  align-content: flex-start;
   gap: 0.35rem;
   padding: 0.3rem 0.6rem;
   border-bottom: 1px solid var(--border);
+  background: var(--panel);
+  /* altura fixa (duas linhas): o mapa nunca se move quando textos ou avisos mudam */
+  flex: none;
+  height: 4.2rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* sem modificadores (Normal), uma linha basta */
+.gd-modbar.is-slim {
+  height: 2.2rem;
+}
+/* sem dificuldade, o aviso flutua sobre o mapa em vez de empurrá-lo */
+.gd-modbar.is-float {
+  position: relative;
+  z-index: 30;
+  height: 0;
+  padding-block: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+.gd-modbar.is-float .gd-modchip {
+  margin-top: 0.4rem;
   background: var(--panel);
 }
 .gd-modbar .gd-diffbadge {
@@ -2443,6 +2562,8 @@
   cursor: help;
 }
 .gd-modchip em {
+  display: inline-block;
+  min-width: 5.6rem;
   font-style: normal;
   font-family: var(--mono);
   color: var(--text-3);

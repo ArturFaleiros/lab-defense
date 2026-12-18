@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { EffectCode, StatSource } from '../engine/GameEngine';
 
 /**
@@ -165,14 +166,64 @@ export interface EffectChipProps {
 export function EffectChip({ source, duration, before, after }: EffectChipProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
+  const tipRef = useRef<HTMLSpanElement>(null);
+  const closing = useRef<number>(0);
+  const placed = useRef<{ left: number; top: number } | null>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const id = useId();
   const family = familyOf(source);
   const def = EFFECTS[String(source.code)];
 
+  const show = () => {
+    window.clearTimeout(closing.current);
+    setOpen(true);
+  };
+  // pequena folga para o ponteiro atravessar do indicador até o tooltip (que pode rolar)
+  const hideSoon = () => {
+    window.clearTimeout(closing.current);
+    closing.current = window.setTimeout(() => setOpen(false), 160);
+  };
+  useEffect(() => () => window.clearTimeout(closing.current), []);
+
+  // posiciona fora de qualquer painel com rolagem: acima do indicador; sem espaço, abaixo
+  useLayoutEffect(() => {
+    if (!open) {
+      placed.current = null;
+      setPos(null);
+      return;
+    }
+    const place = () => {
+      const chip = ref.current?.getBoundingClientRect();
+      const tip = tipRef.current;
+      if (!chip || !tip) return;
+      const gap = 6;
+      const edge = 8;
+      const w = tip.offsetWidth;
+      const h = tip.offsetHeight;
+      const above = chip.top - gap - edge;
+      const below = window.innerHeight - chip.bottom - gap - edge;
+      const top = h <= above || above >= below ? chip.top - gap - h : chip.bottom + gap;
+      const left = Math.min(Math.max(edge, chip.left + chip.width / 2 - w / 2), window.innerWidth - w - edge);
+      const clamped = Math.min(Math.max(edge, top), Math.max(edge, window.innerHeight - h - edge));
+      // só atualiza o estado quando a posição muda de fato (evita laço de renderização)
+      if (placed.current?.left === left && placed.current.top === clamped) return;
+      placed.current = { left, top: clamped };
+      setPos(placed.current);
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (!ref.current?.contains(t) && !tipRef.current?.contains(t)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
@@ -194,20 +245,31 @@ export function EffectChip({ source, duration, before, after }: EffectChipProps)
         aria-expanded={open}
         aria-describedby={open ? id : undefined}
         onPointerEnter={(e) => {
-          if (e.pointerType !== 'touch') setOpen(true);
+          if (e.pointerType !== 'touch') show();
         }}
         onPointerLeave={(e) => {
-          if (e.pointerType !== 'touch') setOpen(false);
+          if (e.pointerType !== 'touch') hideSoon();
         }}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
-        onClick={() => setOpen((v) => !v)}
+        onFocus={show}
+        onBlur={hideSoon}
+        onClick={show}
       >
         <span className="gd-fxchip__code">{source.code}</span>
         {duration != null && duration > 0 && <span className="gd-fxchip__t mono">{duration.toFixed(1)}s</span>}
       </button>
-      {open && (
-        <span className="gd-fxtip" role="tooltip" id={id} style={{ ['--fx' as string]: FAMILY_COLOR[family] }}>
+      {open && createPortal(
+        <span
+          ref={tipRef}
+          className="gd-fxtip"
+          role="tooltip"
+          id={id}
+          style={{ ['--fx' as string]: FAMILY_COLOR[family], left: pos?.left ?? 0, top: pos?.top ?? 0, visibility: pos ? 'visible' : 'hidden' }}
+          onPointerEnter={show}
+          onPointerLeave={(e) => {
+            if (e.pointerType !== 'touch') hideSoon();
+          }}
+          onPointerDown={(e) => e.preventDefault()}
+        >
           <strong className="gd-fxtip__name">
             {def?.name ?? source.label} <em>({FAMILY_LABEL[family]})</em>
           </strong>
@@ -231,7 +293,8 @@ export function EffectChip({ source, duration, before, after }: EffectChipProps)
           {def && <span className="gd-fxtip__desc">{def.desc}</span>}
           {def?.tech && <span className="gd-fxtip__tech">{def.tech}</span>}
           {def?.formula && <span className="gd-fxtip__formula mono">{def.formula}</span>}
-        </span>
+        </span>,
+        document.body,
       )}
     </span>
   );

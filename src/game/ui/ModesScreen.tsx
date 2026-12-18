@@ -81,14 +81,14 @@ export function ModesScreen() {
                 </button>
               );
             })}
-            <div className="gd-modeitem is-future" aria-disabled="true">
+            <button type="button" className="gd-modeitem" onClick={() => session.go({ id: 'lab' })}>
               <FlaskConical size={18} />
               <div>
-                <strong>Laboratórios especiais</strong>
-                <span>Conteúdo futuro: fases dedicadas a conceitos específicos (ainda não implementado).</span>
+                <strong>Laboratório Especial</strong>
+                <span>Sala de treinamento livre: qualquer mapa, unidade, evolução, inimigo e chefe.</span>
               </div>
-              <span className="gd-badge-future">Em breve</span>
-            </div>
+              <span className="gd-muted mono">livre</span>
+            </button>
           </div>
         </section>
       </div>

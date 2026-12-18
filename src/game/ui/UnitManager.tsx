@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpCircle, Check, Coins, Copy, Lock, LockOpen, Sparkles, Target, Unlock, X, Zap } from 'lucide-react';
+import { Check, Coins, Copy, Lock, LockOpen, Sparkles, Target, Unlock, X, Zap } from 'lucide-react';
 import type { GameEngine, UnitInst } from '../engine/GameEngine';
-import { maxLevel, needsBranch, upgradeCost } from '../engine/stats';
+import { levelsFor, maxLevel, needsBranch, upgradeCost } from '../engine/stats';
+import { RARITIES } from '../data/units';
 import type { TargetPriority } from '../types';
 import { fmt, Meter, UnitIcon } from './common';
 import { EffectRow } from './effects';
-import { Button, Segmented } from '../../components/ui';
+import { Button } from '../../components/ui';
 
 /**
  * §7 — Unit Manager.
@@ -201,133 +202,125 @@ function UnitRow({
   const podePagar = cost !== null && eng.credits >= cost;
   const abilityBlock = u.def.ability && u.stats.ability ? eng.abilityBlock(u) : 'sem habilidade';
 
-  return (
-    <div className={`gd-umrow${selected ? ' is-sel' : ''}${u.locked ? ' is-locked' : ''}`} role="option" aria-selected={selected}>
-      <button
-        type="button"
-        className="gd-umrow__pick"
-        onClick={(e) => onToggle(e.shiftKey || e.ctrlKey || e.metaKey)}
-        title="Selecionar (Shift/Ctrl para somar à seleção)"
-      >
-        <UnitIcon id={u.def.id} tier={u.entry.tier} level={u.level} size={34} />
-      </button>
+  const nextTitle = levelsFor(u.entry)[u.level]?.title ?? '';
+  const attacks = !['aura', 'income', 'zone', 'rectifier', 'timer', 'wave'].includes(u.def.behavior);
+  const rarity = RARITIES[u.def.rarity];
 
-      <div className="gd-umrow__main">
+  return (
+    <div
+      className={`gd-umrow${selected ? ' is-sel' : ''}${u.locked ? ' is-locked' : ''}`}
+      style={{ ['--rarity' as string]: rarity.color }}
+      role="option"
+      aria-selected={selected}
+    >
+      <div className="gd-umrow__head">
+        <button
+          type="button"
+          className="gd-umrow__pick"
+          onClick={(e) => onToggle(e.shiftKey || e.ctrlKey || e.metaKey)}
+          title="Selecionar (Shift/Ctrl para somar à seleção)"
+        >
+          <UnitIcon id={u.def.id} tier={u.entry.tier} level={u.level} size={30} />
+        </button>
         <div className="gd-umrow__title">
-          <button type="button" className="gd-umrow__name" onClick={onFocus} title="Abrir o painel completo">
+          <button type="button" className="gd-umrow__name" onClick={onFocus} title={`${u.def.tiers[u.entry.tier].name} — abrir o painel completo`}>
             {u.def.short}
           </button>
-          <span className="gd-umrow__lv mono">
-            nv {u.level}/{maxLevel(u.entry)}
+          <span className="gd-umrow__meta">
+            <span style={{ color: rarity.color }}>{rarity.name}</span>
+            <span className="mono">
+              nv {u.level}/{maxLevel(u.entry)}
+            </span>
+            {u.autoUpgrade && <span className="gd-umrow__auto">AUTO {u.autoPriority}</span>}
           </span>
-          {u.locked && (
-            <span className="gd-umrow__lockmark" title="Bloqueada contra venda">
-              <Lock size={11} />
-            </span>
-          )}
-          {u.autoUpgrade && (
-            <span className="gd-umrow__auto" title={`Auto Upgrade ligado · prioridade ${u.autoPriority}`}>
-              AUTO {u.autoPriority}
-            </span>
-          )}
         </div>
+      </div>
 
-        <dl className="gd-umrow__stats">
-          <div>
-            <dt>Dano</dt>
-            <dd className="mono">{fmt(b.finalDamage, 1)}</dd>
-          </div>
-          <div>
-            <dt>DPS</dt>
-            <dd className="mono">{fmt(b.dps, 1)}</dd>
-          </div>
-          <div>
-            <dt>Alcance</dt>
-            <dd className="mono">{fmt(b.finalRange)}</dd>
-          </div>
-          <div>
-            <dt>Alvos</dt>
-            <dd className="mono">{b.targets}</dd>
-          </div>
-          <div>
-            <dt>Venda</dt>
-            <dd className="mono">{fmt(eng.sellValue(u))}</dd>
-          </div>
-        </dl>
+      <dl className="gd-umrow__stats" title={`Alcance ${fmt(b.finalRange)} · Alvos ${b.targets} · Venda ${fmt(eng.sellValue(u))}`}>
+        <div>
+          <dt>Dano</dt>
+          <dd className="mono">{fmt(b.finalDamage, 1)}</dd>
+        </div>
+        <div>
+          <dt>DPS</dt>
+          <dd className="mono">{fmt(b.dps, 1)}</dd>
+        </div>
+      </dl>
 
+      {b.sources.length > 0 && (
         <div className="gd-umrow__fx">
-          <EffectRow sources={b.sources} max={6} />
+          <EffectRow sources={b.sources} max={3} />
         </div>
+      )}
 
-        <div className="gd-umrow__actions">
-          <Button
-            size="sm"
-            variant={podePagar && !ramo ? 'primary' : 'default'}
-            icon={<ArrowUpCircle />}
-            disabled={cost === null || !podePagar || ramo}
-            onClick={() => eng.upgrade(u.uid)}
-            title={
-              cost === null
-                ? 'Nível máximo'
-                : ramo
-                  ? 'Este nível exige escolher um ramo: use o painel da unidade'
-                  : `Nível ${u.level + 1}: ${u.def.levels[u.level]?.title ?? ''}`
-            }
-          >
+      <div className="gd-umrow__actions">
+        <span className="gd-umrow__up" title={cost === null ? 'Nível máximo' : ramo ? 'Este nível exige escolher um ramo: use o painel da unidade' : `Nível ${u.level + 1}: ${nextTitle}`}>
+          <Button size="sm" variant={podePagar && !ramo ? 'primary' : 'default'} disabled={cost === null || !podePagar || ramo} onClick={() => eng.upgrade(u.uid)}>
             {cost === null ? 'Máx.' : ramo ? 'Ramo' : `↑ ${cost}`}
           </Button>
-
-          <Button
-            size="sm"
-            icon={<Sparkles />}
-            disabled={!!abilityBlock}
-            onClick={() => eng.useAbility(u.uid)}
-            title={typeof abilityBlock === 'string' ? abilityBlock : u.def.ability?.name}
-          >
-            Hab.
-          </Button>
-
-          <label className="gd-umrow__autotoggle" title="Melhorar automaticamente quando houver créditos">
-            <input type="checkbox" checked={u.autoUpgrade} onChange={(e) => eng.setAutoUpgrade(u.uid, e.target.checked)} /> auto
-          </label>
-
-          <label className="gd-umrow__prio" title="Prioridade do Auto Upgrade: 1 é a maior, 6 a menor">
-            <span>prio</span>
-            <select value={u.autoPriority} onChange={(e) => eng.setAutoPriority(u.uid, Number(e.target.value))}>
-              {[1, 2, 3, 4, 5, 6].map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </label>
-
+        </span>
+        {u.def.ability && (
           <button
             type="button"
-            className="gd-umrow__lock"
-            onClick={() => eng.setLock(u.uid, !u.locked)}
-            title={u.locked ? 'Desbloquear (permite vender)' : 'Bloquear contra venda acidental'}
+            className="gd-umrow__icon"
+            disabled={!!abilityBlock}
+            onClick={() => eng.useAbility(u.uid)}
+            title={abilityBlock ?? u.def.ability.name}
+            aria-label="Usar habilidade"
           >
-            {u.locked ? <Lock size={13} /> : <LockOpen size={13} />}
+            <Sparkles size={13} />
           </button>
+        )}
+        <button
+          type="button"
+          className="gd-umrow__icon"
+          onClick={() => eng.setLock(u.uid, !u.locked)}
+          title={u.locked ? 'Desbloquear (permite vender)' : 'Bloquear contra venda acidental'}
+          aria-label={u.locked ? 'Desbloquear' : 'Bloquear'}
+        >
+          {u.locked ? <Lock size={13} /> : <LockOpen size={13} />}
+        </button>
+        <button
+          type="button"
+          className="gd-umrow__icon is-sell"
+          disabled={u.locked}
+          onClick={() => eng.sell(u.uid)}
+          title={u.locked ? 'Bloqueada' : `Vender (+${fmt(eng.sellValue(u))})`}
+          aria-label="Vender"
+        >
+          <Coins size={13} />
+        </button>
+      </div>
 
-          <Button size="sm" variant="danger" icon={<Coins />} disabled={u.locked} onClick={() => eng.sell(u.uid)} title={u.locked ? 'Bloqueada' : 'Vender'}>
-            Vender
-          </Button>
-        </div>
-
-        <div className="gd-umrow__prioline">
-          <Segmented<TargetPriority> value={u.priority} onChange={(p) => eng.setPriority(u.uid, p)} options={PRIORITIES} ariaLabel="Prioridade de alvo" />
-        </div>
-
-        {u.def.ability && u.stats.ability && u.abilityCd > 0 && (
-          <div className="gd-umrow__cd">
-            <Zap size={11} />
-            <Meter value={1 - u.abilityCd / u.def.ability.cooldown} tone="amber" />
-            <span className="mono">{Math.ceil(u.abilityCd)} s</span>
-          </div>
+      <div className="gd-umrow__opts">
+        <label title="Melhorar automaticamente quando houver créditos">
+          <input type="checkbox" checked={u.autoUpgrade} onChange={(e) => eng.setAutoUpgrade(u.uid, e.target.checked)} /> auto
+        </label>
+        <select value={u.autoPriority} onChange={(e) => eng.setAutoPriority(u.uid, Number(e.target.value))} title="Prioridade do Auto Upgrade: 1 é a maior, 6 a menor" aria-label="Prioridade do Auto Upgrade">
+          {[1, 2, 3, 4, 5, 6].map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+        {attacks && (
+          <select value={u.priority} onChange={(e) => eng.setPriority(u.uid, e.target.value as TargetPriority)} title="Prioridade de alvo" aria-label="Prioridade de alvo">
+            {PRIORITIES.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
         )}
       </div>
+
+      {u.def.ability && u.stats.ability && u.abilityCd > 0 && (
+        <div className="gd-umrow__cd">
+          <Zap size={11} />
+          <Meter value={1 - u.abilityCd / u.def.ability.cooldown} tone="amber" />
+          <span className="mono">{Math.ceil(u.abilityCd)} s</span>
+        </div>
+      )}
     </div>
   );
 }

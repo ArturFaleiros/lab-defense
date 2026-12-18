@@ -40,7 +40,11 @@ export function needsBranch(def: UnitDef, level: number): boolean {
   return !!def.branches && def.branchAt === level + 1;
 }
 
-const INTERVAL_BEHAVIORS = new Set(['bolt', 'pulse', 'income', 'amplifier', 'heat', 'chain', 'wave', 'timer']);
+const INTERVAL_BEHAVIORS = new Set([
+  'bolt', 'pulse', 'income', 'amplifier', 'heat', 'chain', 'wave', 'timer',
+  // 1.4: MOSFET, IGBT, Cristal, Amp. Op. e Plasma também recebem a Resposta rápida
+  'switching', 'hv', 'crystal', 'opamp', 'plasma',
+]);
 const TAU_BEHAVIORS = new Set(['beam', 'capacitor', 'super']);
 
 /**
@@ -56,7 +60,12 @@ export function computeStats(entry: LoadoutEntry, level: number, branch: number)
     Object.assign(s, levels[i].patch);
     if (def.branches && def.branchAt === i + 1 && branch >= 0) Object.assign(s, def.branches[branch].patch);
   }
-  for (let t = 1; t <= entry.tier; t++) def.tiers[t].apply(s);
+  let damageBonus = 1;
+  for (let t = 1; t <= entry.tier; t++) {
+    def.tiers[t].apply(s);
+    damageBonus = def.tiers[t].damageBonus ?? damageBonus;
+  }
+  s.damage *= damageBonus;
 
   if (entry.trait === 'resposta') {
     if (INTERVAL_BEHAVIORS.has(def.behavior)) s.interval *= 0.88;

@@ -7,16 +7,15 @@ import { Button } from '../../components/ui';
 /**
  * §11.1 — Apresentação dos modificadores, antes do início do Difícil e do Impossível.
  *
- * Os símbolos e nomes aparecem no CENTRO da tela, são animados saindo do centro e vão para a
- * região superior esquerda, onde ficam fixos durante a partida (a `ModBar` do HUD). A
- * sequência dura cerca de 30 s no total, dividida entre os modificadores sorteados, e pode
- * ser avançada ou ignorada a qualquer momento — sem perder a identificação, porque os
- * indicadores continuam fixos no HUD depois.
+ * Os modificadores entram em cascata curta (todos visíveis em menos de meio segundo) e a tela
+ * segue sozinha depois de alguns segundos; Esc, Enter, Espaço ou o botão pulam na hora. A
+ * identificação continua fixa na `ModBar` do HUD durante a partida.
  */
 
-/** Duração total da apresentação (s) e mínimo por modificador. */
-const TOTAL = 30;
-const MIN_PER = 2.2;
+/** Tempo em tela (ms): base + leitura por modificador; e a duração da saída. */
+const HOLD_BASE = 2200;
+const HOLD_PER = 450;
+const OUT = 240;
 
 export interface ModifierIntroProps {
   modifiers: ModifierId[];
@@ -25,23 +24,20 @@ export interface ModifierIntroProps {
 }
 
 export function ModifierIntro({ modifiers, difficulty, onDone }: ModifierIntroProps) {
-  const [shown, setShown] = useState(0);
+  const [shown, setShown] = useState(false);
   const [flying, setFlying] = useState(false);
   const timers = useRef<number[]>([]);
-  const per = Math.max(MIN_PER, TOTAL / Math.max(1, modifiers.length));
 
   useEffect(() => {
-    // revela um modificador por vez; ao fim, anima tudo para o canto e encerra
-    for (let i = 0; i < modifiers.length; i++) {
-      timers.current.push(window.setTimeout(() => setShown(i + 1), i * per * 1000));
-    }
-    timers.current.push(window.setTimeout(() => setFlying(true), modifiers.length * per * 1000));
-    timers.current.push(window.setTimeout(() => onDone(), modifiers.length * per * 1000 + 1400));
+    const hold = HOLD_BASE + modifiers.length * HOLD_PER;
+    timers.current.push(window.setTimeout(() => setShown(true), 20));
+    timers.current.push(window.setTimeout(() => setFlying(true), hold));
+    timers.current.push(window.setTimeout(() => onDone(), hold + OUT));
     return () => {
       for (const t of timers.current) window.clearTimeout(t);
       timers.current = [];
     };
-  }, [modifiers, per, onDone]);
+  }, [modifiers, onDone]);
 
   // Esc / Enter / clique pulam a apresentação
   useEffect(() => {
@@ -75,11 +71,10 @@ export function ModifierIntro({ modifiers, difficulty, onDone }: ModifierIntroPr
       <ul className="gd-mintro__list">
         {modifiers.map((id, i) => {
           const m = MODIFIERS[id];
-          const visible = i < shown;
           return (
             <li
               key={id}
-              className={`gd-mintro__item${visible ? ' is-in' : ''}`}
+              className={`gd-mintro__item${shown ? ' is-in' : ''}`}
               style={{ ['--mod' as string]: m.color, ['--i' as string]: String(i) }}
             >
               <span className="gd-mintro__code" aria-hidden="true">
@@ -98,7 +93,7 @@ export function ModifierIntro({ modifiers, difficulty, onDone }: ModifierIntroPr
 
       <div className="gd-mintro__foot">
         <Button variant="primary" onClick={onDone}>
-          {shown < modifiers.length ? 'Mostrar tudo e começar' : 'Começar'}
+          Começar
         </Button>
         <span className="gd-muted">Os indicadores ficam fixos no canto superior durante a partida (Esc pula).</span>
       </div>

@@ -3,6 +3,7 @@ import { Ban, KeyRound, LogIn, LogOut, RefreshCw, ShieldCheck, WifiOff } from 'l
 import { session, useSession } from '../session';
 import { ApiError } from '../net/api';
 import { Button } from '../../components/ui';
+import { OFFENSIVE_NICK_MESSAGE, isOffensive } from '../moderation';
 import { GameLogo } from './GameLogo';
 
 /** Tela de entrada: o jogo só começa depois de escolher um nick. */
@@ -105,6 +106,11 @@ export function NickScreen() {
             placeholder="ex.: Engenheiro_42"
           />
           <small>3 a 16 caracteres: letras, números, espaço, ponto, hífen ou sublinhado.</small>
+          {!needCode && isOffensive(nick) && (
+            <small className="gd-login__error" role="alert">
+              {OFFENSIVE_NICK_MESSAGE}
+            </small>
+          )}
         </label>
         {needCode && (
           <label className="gd-login__field">

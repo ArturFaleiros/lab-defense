@@ -329,7 +329,7 @@ const CRISTAL: UnitDef = {
   cost: 360,
   limit: 2,
   color: '#9ef0ff',
-  base: stats({ damage: 45, interval: 3, duty: 0.5, range: 140, aura: 140, auraSpeed: 0.18, slow: 0.3, slowDur: 1.6, stun: 0.25 }),
+  base: stats({ damage: 90, interval: 3, duty: 0.5, range: 140, aura: 140, auraSpeed: 0.18, slow: 0.3, slowDur: 1.6, stun: 0.25 }),
   levels: [
     {
       cost: 210,
@@ -341,7 +341,7 @@ const CRISTAL: UnitDef = {
       cost: 300,
       title: 'Fator de qualidade Q elevado',
       why: 'Cristais de quartzo têm Q na ordem de 10⁴–10⁶, muito acima de um tanque LC. A ressonância é tão estreita que o circuito só oscila na frequência do cristal.',
-      patch: { damage: 70, slow: 0.4 },
+      patch: { damage: 140, slow: 0.4 },
     },
     {
       cost: 400,
@@ -361,7 +361,8 @@ const CRISTAL: UnitDef = {
     {
       name: 'Oscilador Compensado (TCXO)',
       ec: 180,
-      summary: 'Cadência da aura +8 p.p. e lentidão +10 p.p.',
+      summary: 'Dano +45%, cadência da aura +8 p.p. e lentidão +10 p.p.',
+      damageBonus: 1.45,
       why: 'Um TCXO mede a temperatura e aplica uma correção na rede de sintonia, cancelando a deriva térmica residual do cristal.',
       apply: (s) => {
         s.auraSpeed += 0.08;
@@ -371,7 +372,8 @@ const CRISTAL: UnitDef = {
     {
       name: 'Oscilador em Forno (OCXO)',
       ec: 420,
-      summary: 'Período −20%, interrupção +0,3 s e imune à Instabilidade de frequência.',
+      summary: 'Dano +70% sobre a forma base, período −20%, interrupção +0,3 s e imune à Instabilidade de frequência.',
+      damageBonus: 1.7,
       why: 'Um OCXO mantém o cristal em um forno a temperatura constante, acima da ambiente: a deriva térmica praticamente desaparece e a estabilidade chega a 10⁻⁹.',
       apply: (s) => {
         s.interval *= 0.8;
@@ -524,7 +526,7 @@ const PLASMA: UnitDef = {
   limit: 1,
   color: '#ff6fe0',
   base: stats({
-    damage: 260,
+    damage: 364,
     interval: 1.4,
     range: 150,
     splash: 68,
@@ -542,7 +544,7 @@ const PLASMA: UnitDef = {
       cost: 600,
       title: 'Gás de trabalho argônio',
       why: 'O argônio é inerte e tem potencial de ionização moderado: a coluna de plasma acende com menos tensão e fica mais estável que no ar atmosférico.',
-      patch: { damage: 360, ion: 2 },
+      patch: { damage: 504, ion: 2 },
     },
     {
       cost: 820,
@@ -554,7 +556,7 @@ const PLASMA: UnitDef = {
       cost: 1100,
       title: 'Confinamento magnético do jato',
       why: 'Um campo magnético externo estrangula a coluna de plasma (efeito pinch): a densidade de corrente no centro cresce e o jato alcança mais longe.',
-      patch: { damage: 520, range: 170, ionCoef: 3.4 },
+      patch: { damage: 728, range: 170, ionCoef: 3.4 },
     },
   ],
   tiers: [
@@ -562,7 +564,8 @@ const PLASMA: UnitDef = {
     {
       name: 'Plasma Acoplado Indutivamente (ICP)',
       ec: 500,
-      summary: 'Ionização máxima +3 e cada salto mantém 92%.',
+      summary: 'Dano +35%, ionização máxima +3 e cada salto mantém 92%.',
+      damageBonus: 1.35,
       why: 'Sem eletrodos em contato com o gás, a tocha ICP opera continuamente em potências altas e atinge temperaturas de milhares de kelvin.',
       apply: (s) => {
         s.ionMax += 3;
@@ -572,13 +575,33 @@ const PLASMA: UnitDef = {
     {
       name: 'Tocha de Arco Transferido',
       ec: 800,
-      summary: 'Dano +40%, +2 saltos e dano contínuo de ionização +60%.',
+      summary: 'Dano +60%, +2 saltos, dano contínuo de ionização +60% e 3 melhorias exclusivas.',
+      damageBonus: 1.6,
       why: 'No arco transferido, a própria peça faz parte do circuito: a energia é depositada diretamente no alvo, e não apenas no gás — é o princípio do corte a plasma industrial.',
       apply: (s) => {
-        s.damage *= 1.4;
         s.chains += 2;
         s.ionCoef *= 1.6;
       },
+      extraLevels: [
+        {
+          cost: 2200,
+          title: 'Fonte de arco de corrente constante (upgrade I)',
+          why: 'Manter a corrente constante enquanto o comprimento do arco varia estabiliza o plasma e permite operar em correntes muito maiores sem extinguir a descarga.',
+          patch: { damage: 1000 },
+        },
+        {
+          cost: 3400,
+          title: 'Bocal de constrição refrigerado (upgrade II)',
+          why: 'Forçar o arco por um orifício refrigerado aumenta a densidade de corrente e a temperatura da coluna: mais energia concentrada no ponto de impacto.',
+          patch: { damage: 1400 },
+        },
+        {
+          cost: 5000,
+          title: 'Gás secundário em vórtice (upgrade III)',
+          why: 'Um fluxo de gás em redemoinho envolve e estreita o jato, protege o bocal e sustenta um arco mais longo e mais intenso.',
+          patch: { damage: 1950 },
+        },
+      ],
     },
   ],
   ability: {

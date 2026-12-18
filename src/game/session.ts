@@ -26,6 +26,7 @@ export type Screen =
   | { id: 'menu' }
   | { id: 'campaign' }
   | { id: 'modes' }
+  | { id: 'lab' }
   | { id: 'loadout'; stageId: string; difficulty?: Difficulty }
   | { id: 'match' }
   | { id: 'result' }

@@ -78,7 +78,8 @@ const BASE_UNITS: Record<'rele' | 'bobina' | 'fonte' | 'indutor' | 'diodo' | 'ca
       {
         name: 'Relé de Alta Eficiência',
         ec: 120,
-        summary: 'Intervalo −10% e aura de comando +5%.',
+        summary: 'Dano +50%, intervalo −10% e aura de comando +5%.',
+        damageBonus: 1.5,
         why: 'Bobinas de baixo consumo precisam de menos corrente para atracar a armadura.',
         apply: (s) => {
           s.interval *= 0.9;
@@ -88,12 +89,13 @@ const BASE_UNITS: Record<'rele' | 'bobina' | 'fonte' | 'indutor' | 'diodo' | 'ca
       {
         name: 'Sistema de Comutação Avançado',
         ec: 320,
-        summary: '+1 alvo, interrupção +0,15 s e dano +20%.',
+        summary: '+1 alvo, interrupção +0,20 s e dano +92% sobre a forma base.',
+        // 1.4: +60% sobre o dano anterior desta evolução (1,2 × 1,6)
+        damageBonus: 1.92,
         why: 'Associação de contatos e lógica de intertravamento permite comandar várias cargas.',
         apply: (s) => {
           s.targets += 1;
-          s.stun += 0.15;
-          s.damage *= 1.2;
+          s.stun += 0.2;
         },
       },
     ],
@@ -341,10 +343,10 @@ const BASE_UNITS: Record<'rele' | 'bobina' | 'fonte' | 'indutor' | 'diodo' | 'ca
         ec: 150,
         // 1.2: dano +30% sobre o anterior (1,4 × 1,3 = 1,82); rampa 40% mais lenta
         // (substitui os 35% do patch 1.1); 2 alvos simultâneos
-        summary: 'Dano +82%, rapidez de liberação +50%, 2 alvos, rampa 40% mais lenta.',
+        summary: 'Dano +40%, rapidez de liberação +50%, 2 alvos, rampa 40% mais lenta.',
         why: 'L maior armazena mais energia para a mesma corrente (E = ½LI²) e responde mais devagar (τ = L/R). Derivações no enrolamento alimentam um segundo feixe.',
         apply: (s) => {
-          s.damage *= 1.82;
+          s.damage *= 1.4;
           s.burst *= 1.5;
           s.tau *= 1.4;
           s.targets = Math.max(s.targets, 2);
@@ -354,11 +356,11 @@ const BASE_UNITS: Record<'rele' | 'bobina' | 'fonte' | 'indutor' | 'diodo' | 'ca
         name: 'Núcleo Magnético Especializado',
         ec: 360,
         // 1.2: dano +70% sobre o anterior (1,5 × 1,7 = 2,55); liberação +100% (1,75 × 2 = 3,5)
-        summary: 'Dano +155%, rapidez de liberação +250% e atinge até 3 inimigos. Libera 2 melhorias exclusivas.',
+        summary: 'Dano +90%, rapidez de liberação +100% e atinge até 3 inimigos. Libera 2 melhorias exclusivas.',
         why: 'Núcleos de alta permeabilidade e baixas perdas concentram o fluxo com menos aquecimento; derivações no enrolamento alimentam vários feixes.',
         apply: (s) => {
-          s.damage *= 2.55;
-          s.burst *= 3.5;
+          s.damage *= 1.9;
+          s.burst *= 2;
           s.targets = 3;
         },
         extraLevels: [
@@ -366,13 +368,13 @@ const BASE_UNITS: Record<'rele' | 'bobina' | 'fonte' | 'indutor' | 'diodo' | 'ca
             cost: 1200,
             title: 'Entreferro calibrado (upgrade I)',
             why: 'Um entreferro bem dimensionado afasta o núcleo da saturação: a indutância se mantém com correntes muito maiores, elevando V/R e a energia ½LI².',
-            patch: { damage: 320, range: 150 },
+            patch: { damage: 288, range: 150 },
           },
           {
             cost: 2150,
             title: 'Núcleo nanocristalino (upgrade II)',
             why: 'Ligas nanocristalinas somam permeabilidade altíssima a perdas mínimas em alta frequência: mais fluxo útil por ampère, com menos aquecimento.',
-            patch: { damage: 520, range: 165, burst: 170 },
+            patch: { damage: 468, range: 165, burst: 170 },
           },
         ],
       },

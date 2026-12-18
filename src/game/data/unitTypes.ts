@@ -192,6 +192,11 @@ export interface UnitTier {
   summary: string;
   why: string;
   apply: (s: UnitStats) => void;
+  /**
+   * 1.4: multiplicador de dano desta evolução sobre o dano das melhorias. NÃO se acumula com o
+   * das evoluções anteriores: vale apenas o da evolução mais alta que declarar um.
+   */
+  damageBonus?: number;
   /** desconto no custo das melhorias durante a partida (0,15 = −15%) */
   upgradeDiscount?: number;
   /** melhorias exclusivas desta evolução (anexadas depois dos níveis normais) */

@@ -59,7 +59,8 @@ const RESISTOR: UnitDef = {
       name: 'Resistor Cerâmico de Potência',
       ec: 110,
       // 1.2: dano térmico +50% sobre o anterior (1,3 × 1,5 = 1,95); intervalo −10%; 2 alvos
-      summary: 'Dano térmico (k·n²) +95%, intervalo −10% e 2 alvos simultâneos.',
+      summary: 'Dano por golpe +30%, dano térmico (k·n²) +95%, intervalo −10% e 2 alvos simultâneos.',
+      damageBonus: 1.3,
       why: 'O corpo cerâmico suporta temperaturas maiores e conduz bem o calor para fora, permitindo ciclos mais curtos em dois ramos.',
       apply: (s) => {
         s.heatCoef *= 1.95;
@@ -71,11 +72,13 @@ const RESISTOR: UnitDef = {
       name: 'Banco de Resistores de Frenagem',
       ec: 300,
       // 1.2: alvos adicionais +1 → +3; aquecimento máximo +1 → +2
-      summary: '+3 alvos e aquecimento máximo +2.',
+      summary: 'Dano por golpe +60% sobre a forma base, dano térmico +25%, +3 alvos e aquecimento máximo +2.',
+      damageBonus: 1.6,
       why: 'Bancos de frenagem dissipam em calor a energia devolvida por motores durante a frenagem, em vários ramos em paralelo.',
       apply: (s) => {
         s.targets += 3;
         s.heatMax += 2;
+        s.heatCoef *= 1.25;
       },
     },
   ],
@@ -273,13 +276,13 @@ const OSCILADOR: UnitDef = {
   cost: 340,
   limit: 2,
   color: '#c77dff',
-  base: stats({ damage: 42, interval: 2, range: 130, slow: 0.3, slowDur: 1.2, knockback: 14, resonance: 3 }),
+  base: stats({ damage: 84, interval: 2, range: 130, slow: 0.3, slowDur: 1.2, knockback: 14, resonance: 3 }),
   levels: [
     {
       cost: 200,
       title: 'Indutor do tanque maior',
       why: 'No circuito tanque, a energia oscila entre L e C: mais energia armazenada, maior amplitude.',
-      patch: { damage: 58 },
+      patch: { damage: 116 },
     },
     {
       cost: 270,
@@ -297,7 +300,7 @@ const OSCILADOR: UnitDef = {
       cost: 500,
       title: 'Capacitor de sintonia',
       why: 'f = 1/(2π√LC): reduzir C eleva a frequência e encurta o período.',
-      patch: { damage: 80, interval: 1.7 },
+      patch: { damage: 160, interval: 1.7 },
     },
   ],
   tiers: [
@@ -305,19 +308,21 @@ const OSCILADOR: UnitDef = {
     {
       name: 'Oscilador a Cristal (Quartzo)',
       ec: 160,
-      summary: 'Ressonância com 2 ondas em vez de 3.',
+      summary: 'Dano dos semiciclos +30%, período −10% e ressonância com 2 ondas em vez de 3.',
+      damageBonus: 1.3,
       why: 'O cristal de quartzo vibra em uma frequência muito estável (efeito piezoelétrico), com Q altíssimo.',
       apply: (s) => {
         s.resonance = 2;
+        s.interval *= 0.9;
       },
     },
     {
       name: 'Oscilador Controlado por Tensão (VCO)',
       ec: 360,
-      summary: 'Dano +20% e período −6% por inimigo no alcance (até −40%).',
+      summary: 'Dano dos semiciclos +92% sobre a forma base e período −6% por inimigo no alcance (até −40%).',
+      damageBonus: 1.92,
       why: 'No VCO, uma tensão de controle ajusta a frequência de oscilação.',
       apply: (s) => {
-        s.damage *= 1.2;
         s.vco = 0.06;
       },
     },
@@ -447,13 +452,13 @@ const TESLA: UnitDef = {
   limit: 1,
   color: '#8ff7ff',
   // 1.2: intervalo-base −11% (×0,89); dano +300% (×4); saltos 4–6 → 5–7
-  base: stats({ damage: 380, interval: 1.602, range: 140, chains: 5, chainDecay: 0.8, stun: 0.15 }),
+  base: stats({ damage: 532, interval: 1.602, range: 140, chains: 5, chainDecay: 0.8, stun: 0.15 }),
   levels: [
     {
       cost: 300,
       title: 'Secundário com mais espiras',
       why: 'A tensão no secundário cresce com a relação de espiras e com a ressonância entre primário e secundário.',
-      patch: { damage: 500 },
+      patch: { damage: 700 },
     },
     {
       cost: 400,
@@ -471,7 +476,7 @@ const TESLA: UnitDef = {
       cost: 700,
       title: 'Centelhador rotativo',
       why: 'Um centelhador (spark gap) mais rápido aumenta a taxa de descargas do primário.',
-      patch: { damage: 640, interval: 1.335 },
+      patch: { damage: 896, interval: 1.335 },
     },
   ],
   tiers: [
@@ -479,7 +484,8 @@ const TESLA: UnitDef = {
     {
       name: 'Tesla de Estado Sólido (SSTC)',
       ec: 260,
-      summary: 'Intervalo −15%.',
+      summary: 'Dano +35% e intervalo −15%.',
+      damageBonus: 1.35,
       why: 'Transistores substituem o centelhador e comutam o primário de forma controlada.',
       apply: (s) => {
         s.interval *= 0.85;
@@ -500,13 +506,13 @@ const TESLA: UnitDef = {
           cost: 2300,
           title: 'Capacitor MMC de baixa perda (upgrade I)',
           why: 'Um banco de capacitores de filme metalizado (MMC) com fator de dissipação baixíssimo devolve ao tanque a energia que antes virava calor: cada ciclo ressonante entrega mais corrente de pico ao primário.',
-          patch: { damage: 1080 },
+          patch: { damage: 1512 },
         },
         {
           cost: 3500,
           title: 'Ponte H de IGBTs com realimentação de fase (upgrade II)',
           why: 'Travar a comutação na fase da corrente do secundário (feedback ressonante) mantém o acionamento exatamente na frequência de ressonância: a tensão de saída cresce ciclo após ciclo em vez de se dispersar.',
-          patch: { damage: 1750, chains: 9 },
+          patch: { damage: 2450, chains: 9 },
         },
       ],
     },
@@ -548,13 +554,13 @@ const SUPERCONDUTOR: UnitDef = {
   limit: 1,
   color: '#5ff2e8',
   // 1.2: dano-base +200% (×3); liberação de dano (quench) +20% (×1,2)
-  base: stats({ damage: 450, interval: 0.25, range: 140, targets: 3, tau: 2.5, meissner: 80, meissnerSlow: 0.35, burst: 16.8, ability: true }),
+  base: stats({ damage: 675, interval: 0.25, range: 140, targets: 3, tau: 2.5, meissner: 80, meissnerSlow: 0.35, burst: 16.8, ability: true }),
   levels: [
     {
       cost: 450,
       title: 'Fio de nióbio-titânio (NbTi)',
       why: 'NbTi é a liga supercondutora mais usada em ímãs de ressonância magnética.',
-      patch: { damage: 600 },
+      patch: { damage: 900 },
     },
     {
       cost: 600,
@@ -566,7 +572,7 @@ const SUPERCONDUTOR: UnitDef = {
       cost: 800,
       title: 'Corrente crítica elevada',
       why: 'Acima da corrente crítica o material deixa de ser supercondutor; elevá-la permite alimentar mais cargas.',
-      patch: { targets: 4, damage: 720 },
+      patch: { targets: 4, damage: 1080 },
     },
   ],
   tiers: [
@@ -574,7 +580,8 @@ const SUPERCONDUTOR: UnitDef = {
     {
       name: 'Supercondutor de Alta Temperatura (YBCO)',
       ec: 400,
-      summary: 'Corrente estabelece 2× mais rápido (τ ÷ 2).',
+      summary: 'Dano +40% e corrente estabelece 2× mais rápido (τ ÷ 2).',
+      damageBonus: 1.4,
       why: 'Cerâmicas como YBCO supercondutam a ~92 K, acima do nitrogênio líquido (77 K): resfriamento mais simples.',
       apply: (s) => {
         s.tau *= 0.5;
@@ -583,12 +590,32 @@ const SUPERCONDUTOR: UnitDef = {
     {
       name: 'Ímã Supercondutor',
       ec: 700,
-      summary: 'Dano +20% e desaceleração Meissner 50%.',
+      summary: 'Dano +70%, desaceleração Meissner 50% e 3 melhorias exclusivas.',
+      damageBonus: 1.7,
       why: 'Bobinas supercondutoras geram campos muito intensos sem dissipar energia por efeito Joule.',
       apply: (s) => {
-        s.damage *= 1.2;
         s.meissnerSlow = 0.5;
       },
+      extraLevels: [
+        {
+          cost: 2000,
+          title: 'Fio de Nb₃Sn (upgrade I)',
+          why: 'O composto nióbio-estanho suporta campos e correntes críticas bem maiores que o NbTi: a bobina gera um campo mais intenso sem sair do estado supercondutor.',
+          patch: { damage: 1500 },
+        },
+        {
+          cost: 3200,
+          title: 'Chave de corrente persistente (upgrade II)',
+          why: 'Uma chave supercondutora fecha a bobina sobre si mesma depois de energizada: a corrente circula sem perdas e o campo se mantém no máximo.',
+          patch: { damage: 2100 },
+        },
+        {
+          cost: 4800,
+          title: 'Criostato de hélio superfluido (upgrade III)',
+          why: 'Resfriar abaixo de 2 K aumenta a margem de temperatura e a corrente crítica: o ímã opera em um regime de campo que seria impossível a 4,2 K.',
+          patch: { damage: 2900 },
+        },
+      ],
     },
   ],
   ability: {

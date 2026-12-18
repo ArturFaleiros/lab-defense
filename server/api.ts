@@ -35,6 +35,7 @@ import type { Difficulty, LoadoutEntry, MapId, TraitId, UnitId } from '../src/ga
 import { getDb, type Queryer } from './db';
 import { HttpError, assertSameOrigin, clientIp, errorResponse, json, readCookie, readJson, sessionCookie, validateNick } from './http';
 import { loadRanking, parseRankingQuery } from './ranking';
+import { OFFENSIVE_NICK_MESSAGE, isOffensive } from '../src/game/moderation';
 
 /* ====================================================================== */
 /* Infra                                                                   */
@@ -234,6 +235,8 @@ async function sessionRoute(req: Request, ip: string | null): Promise<Response> 
       return json(200, { nick: existing.nick, profile }, { 'set-cookie': sessionCookie(`${existing.id}.${code}`) });
     }
 
+    // moderação só na criação: quem já tem conta continua entrando
+    if (isOffensive(nick)) throw new HttpError(400, 'nick', OFFENSIVE_NICK_MESSAGE);
     await limit(q, { kind: 'session_create', ip, max: 5, seconds: 3600, by: 'ip' });
     const secret = newSecret();
     const ins = await q.query<{ id: string }>(

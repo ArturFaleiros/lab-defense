@@ -500,6 +500,7 @@ export function UnitPanel({ eng, u, onClose }: { eng: GameEngine; u: UnitInst; o
 
   return (
     <div className="gd-unitpanel">
+      <div className="gd-unitpanel__scroll" key={u.uid}>
       <div className="gd-unitpanel__head">
         <UnitIcon id={def.id} tier={u.entry.tier} level={u.level} size={52} />
         <div>
@@ -540,34 +541,6 @@ export function UnitPanel({ eng, u, onClose }: { eng: GameEngine; u: UnitInst; o
           })}
         </tbody>
       </table>
-
-      {cost !== null && nextLv ? (
-        <div className="gd-upgrade">
-          <div className="gd-upgrade__title">
-            <ArrowUpCircle size={15} /> Nível {u.level + 1}: {nextLv.title}
-            {exclusive && <span className="gd-excl">Exclusiva de {def.tiers[u.entry.tier].name}</span>}
-          </div>
-          <p className="gd-upgrade__why">{nextLv.why}</p>
-          {branchStep && def.branches ? (
-            <div className="gd-branches">
-              {def.branches.map((b, i) => (
-                <button key={b.id} type="button" className="gd-branch" disabled={!canPay} onClick={() => eng.upgrade(u.uid, i)}>
-                  <strong>{b.name}</strong>
-                  <span>{b.desc}</span>
-                  <em>{b.why}</em>
-                  <span className="mono">{cost} créditos</span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <Button variant="primary" icon={<ArrowUpCircle />} disabled={!canPay} onClick={() => eng.upgrade(u.uid)} title="Melhorar (U)">
-              Melhorar · {cost} {canPay ? '' : `(faltam ${cost - eng.credits})`}
-            </Button>
-          )}
-        </div>
-      ) : (
-        <div className="gd-maxed">Nível máximo alcançado.</div>
-      )}
 
       {def.ability && (
         <div className="gd-ability">
@@ -621,6 +594,50 @@ export function UnitPanel({ eng, u, onClose }: { eng: GameEngine; u: UnitInst; o
         </Button>
       </div>
       {tech && <TechInfo id={def.id} />}
+      </div>
+
+      {/* melhoria em área própria, de altura fixa: o botão não muda de lugar com o tamanho do texto */}
+      <div className="gd-dock">
+        {cost !== null && nextLv ? (
+          <>
+            <div className="gd-upgrade__title" title={nextLv.title}>
+              <ArrowUpCircle size={15} />
+              <span>
+                Nível {u.level + 1}: {nextLv.title}
+              </span>
+              {exclusive && (
+                <span className="gd-excl" title={`Exclusiva de ${def.tiers[u.entry.tier].name}`}>
+                  Exclusiva
+                </span>
+              )}
+            </div>
+            <div className="gd-dock__why" key={`${u.uid}-${u.level}`}>
+              <p>{nextLv.why}</p>
+              {branchStep &&
+                def.branches?.map((b) => (
+                  <p key={b.id}>
+                    <strong>{b.name}:</strong> {b.desc} <em>{b.why}</em>
+                  </p>
+                ))}
+            </div>
+            <div className="gd-dock__act">
+              {branchStep && def.branches ? (
+                def.branches.map((b, i) => (
+                  <Button key={b.id} variant="primary" disabled={!canPay} onClick={() => eng.upgrade(u.uid, i)} title={`${b.name} · ${cost} créditos`}>
+                    {b.name} · {cost}
+                  </Button>
+                ))
+              ) : (
+                <Button variant="primary" icon={<ArrowUpCircle />} disabled={!canPay} onClick={() => eng.upgrade(u.uid)} title="Melhorar (U)">
+                  Melhorar · {cost} {canPay ? '' : `(faltam ${fmt(cost - eng.credits)})`}
+                </Button>
+              )}
+            </div>
+          </>
+        ) : (
+          <div className="gd-maxed">Nível máximo alcançado.</div>
+        )}
+      </div>
     </div>
   );
 }

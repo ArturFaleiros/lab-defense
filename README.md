@@ -63,3 +63,11 @@ src/security/    endurecimento do navegador
 server/          API (sessão por nick, perfil, partidas com re-simulação, ranking), acesso ao PostgreSQL, esquema SQL
 scripts/         empacotamento das funções (build-api) e servidor local (dev-api)
 ```
+
+## Patch 1.4
+
+- **Laboratório Especial** (Modos → Laboratório Especial): sala de treinamento livre, só no navegador; nada é salvo nem enviado ao servidor (`src/game/engine/lab.ts`).
+- **Moderação de nicks** (`src/game/moderation.ts`), validada no servidor na criação da conta.
+- **Resposta rápida** agora vale para MOSFET, IGBT, Cristal, Amp. Op. e Plasma.
+- **Balanceamento**: o bônus de dano de cada evolução (`damageBonus`) é o total sobre a forma base/melhorias e não se acumula com o da evolução anterior.
+- **Níveis novos** (evolução III): Ímã Supercondutor 2000/3200/4800 créditos (dano-base 1500/2100/2900, ×1,7); Tocha de Arco Transferido 2200/3400/5000 (1000/1400/1950, ×1,6).

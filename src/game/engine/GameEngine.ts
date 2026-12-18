@@ -894,12 +894,18 @@ export class GameEngine extends Store<number> implements Tickable {
     return null;
   }
 
+  /** Máximo de cópias posicionadas (o Laboratório Especial amplia). */
+  protected limitFor(def: UnitDef): number {
+    return def.limit;
+  }
+
   canPlace(id: UnitId, x: number, y: number): CommandResult {
     const entry = this.entryFor(id);
     if (!entry) return { ok: false, reason: 'Unidade fora da equipe' };
     if (this.isOver) return { ok: false, reason: 'Partida encerrada' };
     const def = UNITS[id];
-    if (this.countOf(id) >= def.limit) return { ok: false, reason: `Limite de ${def.limit} por partida` };
+    const limit = this.limitFor(def);
+    if (this.countOf(id) >= limit) return { ok: false, reason: `Limite de ${limit} por partida` };
     if (this.credits < placeCost(entry)) return { ok: false, reason: 'Créditos insuficientes' };
     const m = UNIT_RADIUS + 2;
     if (x < m || y < m || x > MAP_W - m || y > MAP_H - m) return { ok: false, reason: 'Fora da área' };
@@ -1790,7 +1796,7 @@ export class GameEngine extends Store<number> implements Tickable {
     }
   }
 
-  private leak(e: EnemyInst): void {
+  protected leak(e: EnemyInst): void {
     const lost = Math.min(this.lives, e.def.leak);
     this.lives -= lost;
     this.stats.leaks += lost;
@@ -1829,7 +1835,7 @@ export class GameEngine extends Store<number> implements Tickable {
     this.onEvent?.({ type: 'capsule', roll });
   }
 
-  private checkWave(): void {
+  protected checkWave(): void {
     if (this.phase !== 'wave' || this.queue.length || this.enemies.length) return;
     if (this.wave > this.paidThrough) {
       const bonus = this.waveBonus(this.wave + 1);

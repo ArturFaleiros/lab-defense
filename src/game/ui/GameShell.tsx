@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, lazy, Suspense } from 'react';
 import { ArrowLeft, Award, BookOpen, Boxes, Gamepad2, Home, Map as MapIcon, Settings, Swords, Trophy } from 'lucide-react';
 import { GameLogo } from './GameLogo';
 import { AccessCodeNotice, NickScreen } from './NickScreen';
@@ -28,11 +28,16 @@ const NAV: { id: Screen['id']; label: string; icon: React.ReactNode }[] = [
   { id: 'settings', label: 'Ajustes', icon: <Settings /> },
 ];
 
+// carregado só quando o jogador abre o laboratório
+const LabScreen = lazy(() => import('./LabScreen'));
+
 /** Jogo completo, independente do EMLab (usado também no Lab Defense). */
 export function GameShell({ onBack, backLabel, brand = 'EMLab Defense' }: { onBack?: () => void; backLabel?: string; brand?: string }) {
   const s = useSession();
   const lv = levelInfo(s.profile.xp);
   const inMatch = s.screen.id === 'match';
+  // partida e laboratório usam a tela inteira, sem o cabeçalho de navegação
+  const board = inMatch || s.screen.id === 'lab';
 
   // Ao sair da aba do jogo, a partida em andamento é pausada (o estado é preservado)
   useEffect(() => {
@@ -62,8 +67,8 @@ export function GameShell({ onBack, backLabel, brand = 'EMLab Defense' }: { onBa
   if (s.auth !== 'ready') return <NickScreen />;
 
   return (
-    <div className={`gd${inMatch ? ' gd--match' : ''}`}>
-      {!inMatch && (
+    <div className={`gd${board ? ' gd--match' : ''}`}>
+      {!board && (
         <header className="gd-top">
           {onBack && (
             <button type="button" className="gd-back" onClick={back} title={`${backLabel} (a partida e o progresso são preservados)`}>
@@ -100,7 +105,7 @@ export function GameShell({ onBack, backLabel, brand = 'EMLab Defense' }: { onBa
           </div>
         </header>
       )}
-      {s.engine && !inMatch && !s.engine.isOver && (
+      {s.engine && !board && !s.engine.isOver && (
         <button type="button" className="gd-resume" onClick={() => session.go({ id: 'match' })}>
           <Gamepad2 size={16} /> Partida em andamento ({s.stage?.name}) — voltar
         </button>
@@ -122,6 +127,11 @@ export function GameShell({ onBack, backLabel, brand = 'EMLab Defense' }: { onBa
         {s.screen.id === 'menu' && <MenuScreen />}
         {s.screen.id === 'campaign' && <CampaignScreen />}
         {s.screen.id === 'modes' && <ModesScreen />}
+        {s.screen.id === 'lab' && (
+          <Suspense fallback={<p className="gd-muted">Abrindo o laboratório…</p>}>
+            <LabScreen />
+          </Suspense>
+        )}
         {s.screen.id === 'loadout' && <LoadoutScreen key={s.screen.stageId + (s.screen.difficulty ?? 'normal')} stageId={s.screen.stageId} difficulty={s.screen.difficulty} />}
         {s.screen.id === 'match' && s.engine && <MatchScreen engine={s.engine} onExit={onBack ?? (() => session.go({ id: 'menu' }))} />}
         {s.screen.id === 'match' && !s.engine && <MenuScreen />}
