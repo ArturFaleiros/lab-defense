@@ -4,6 +4,7 @@ import { MAPS } from '../data/maps';
 import type { SpawnGroup, StageDef, WaveDef } from '../data/stages';
 import type { Difficulty, EnemyId, LoadoutEntry, MapId } from '../types';
 import { rng } from './geometry';
+import { rollTypeResist } from '../data/balance';
 import type { MatchConfig } from './GameEngine';
 
 /** Prefixo dos ids de partidas do modo infinito: "E-placa", "E-nucleo"… */
@@ -34,6 +35,10 @@ const POOL: { id: EnemyId; from: number; weight: number }[] = [
   { id: 'parasita', from: 27, weight: 0.7 },
   { id: 'faraday', from: 30, weight: 0.65 },
   { id: 'saturacaoprofunda', from: 34, weight: 0.5 },
+  // 1.4.1
+  { id: 'sobrecapacitor', from: 9, weight: 0.9 },
+  { id: 'polaridade', from: 14, weight: 0.8 },
+  { id: 'altatensao', from: 19, weight: 0.6 },
 ];
 const BOSS_CYCLE: EnemyId[] = ['arco', 'saturacao', 'cascata', 'ressonancia', 'colapso', 'apagao', 'singularidade'];
 
@@ -208,6 +213,8 @@ export function buildConfig(
     // §12: só o Impossível acumula resistência a controle e redução de dano por onda
     progressiveResist: difficulty === 'impossivel',
     modifiers: modifiersFor(stage, difficulty),
+    // 1.4.1: um sorteio por partida; com a semente do servidor, cliente e replay coincidem
+    typeResist: rollTypeResist(rand ?? rng(stage.id.length * 131 + difficulty.length), difficulty),
     blocked: stage.blocked ?? [],
     rand,
   };

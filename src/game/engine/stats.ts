@@ -44,6 +44,7 @@ const INTERVAL_BEHAVIORS = new Set([
   'bolt', 'pulse', 'income', 'amplifier', 'heat', 'chain', 'wave', 'timer',
   // 1.4: MOSFET, IGBT, Cristal, Amp. Op. e Plasma também recebem a Resposta rápida
   'switching', 'hv', 'crystal', 'opamp', 'plasma',
+  'probe', 'induction',
 ]);
 const TAU_BEHAVIORS = new Set(['beam', 'capacitor', 'super']);
 
@@ -60,6 +61,8 @@ export function computeStats(entry: LoadoutEntry, level: number, branch: number)
     Object.assign(s, levels[i].patch);
     if (def.branches && def.branchAt === i + 1 && branch >= 0) Object.assign(s, def.branches[branch].patch);
   }
+  // 1.4.1: multiplicador sobre o dano-base (e o dos níveis), antes de evoluções e buffs
+  s.damage *= def.baseDamageMul ?? 1;
   let damageBonus = 1;
   for (let t = 1; t <= entry.tier; t++) {
     def.tiers[t].apply(s);
@@ -131,6 +134,11 @@ export function dpsEstimate(entry: LoadoutEntry, s: UnitStats): number {
     case 'plasma':
       // descarga principal + ionização sustentada no estágio máximo
       return (s.interval > 0 ? s.damage / s.interval : 0) + s.ionCoef * s.ionMax * s.ionMax;
+    case 'probe':
+      return s.interval > 0 ? (s.damage * s.targets) / s.interval : 0;
+    case 'induction':
+      // alvo único: golpe + calor sustentado no máximo
+      return (s.interval > 0 ? s.damage / s.interval : 0) + s.heatCoef * s.heatMax * s.heatMax;
     case 'grid':
       return 0;
     default:

@@ -484,7 +484,63 @@ const DRAW_EXP: Record<'resistor' | 'transistor' | 'retificador' | 'oscilador' |
 /* Patch 1.2: unidades novas                                         */
 /* ---------------------------------------------------------------- */
 
-const DRAW_OD: Record<'mosfet' | 'igbt' | 'trafopot' | 'cristal' | 'ampop' | 'plasma', (ctx: Ctx, look: UnitLook, color: string) => void> = {
+const DRAW_OD: Record<'mosfet' | 'igbt' | 'trafopot' | 'cristal' | 'ampop' | 'plasma' | 'oscilo' | 'forno', (ctx: Ctx, look: UnitLook, color: string) => void> = {
+  oscilo(ctx, look, color) {
+    // tela com retícula e traçado correndo
+    ctx.fillStyle = '#06140e';
+    ctx.strokeStyle = '#8c9bb0';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(-11, -9, 22, 15, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(56,249,162,0.25)';
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    ctx.moveTo(-11, -1.5);
+    ctx.lineTo(11, -1.5);
+    ctx.moveTo(0, -9);
+    ctx.lineTo(0, 6);
+    ctx.stroke();
+    ctx.strokeStyle = look.fire > 0.3 ? '#ffffff' : color;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let x = -10; x <= 10; x++) {
+      const y = -1.5 - Math.sin(x * 0.7 + look.t * 6) * 4;
+      if (x === -10) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    // botões
+    ctx.fillStyle = color;
+    for (const x of [-7, -1, 5]) ctx.fillRect(x, 8, 3, 3);
+  },
+  forno(ctx, look, color) {
+    // cadinho com metal fundido dentro de espiras de indução
+    ctx.fillStyle = '#2a1c16';
+    ctx.beginPath();
+    ctx.moveTo(-7, -8);
+    ctx.lineTo(7, -8);
+    ctx.lineTo(5, 9);
+    ctx.lineTo(-5, 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.save();
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 8 + look.fire * 8;
+    ctx.fillStyle = look.fire > 0.3 ? '#fff1c2' : color;
+    ctx.beginPath();
+    ctx.ellipse(0, -6 + Math.sin(look.t * 4) * 0.8, 6, 2.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = COPPER;
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.ellipse(0, -2 + i * 4.5, 10 - i * 0.8, 2.4, 0, 0, Math.PI);
+      ctx.stroke();
+    }
+  },
   mosfet(ctx, look, color) {
     // símbolo do MOSFET canal N: porta isolada, canal e seta do substrato
     ctx.strokeStyle = '#b9c7d8';
@@ -1129,6 +1185,97 @@ export function drawEnemy(ctx: Ctx, e: EnemyInst, t: number, stunned: boolean, s
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
+      break;
+    }
+    case 'sobrecapacitor': {
+      // duas placas com dielétrico; o anel mostra a carga e a descarga brilha
+      const s = e.def.behavior.surge!;
+      const full = t < e.surgeUntil;
+      const f = full ? 1 : Math.min(1, e.tA / s.every);
+      ctx.fillRect(-r * 0.75, -r * 0.75, r * 0.4, r * 1.5);
+      ctx.fillRect(r * 0.35, -r * 0.75, r * 0.4, r * 1.5);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-r * 1.15, 0);
+      ctx.lineTo(-r * 0.75, 0);
+      ctx.moveTo(r * 0.75, 0);
+      ctx.lineTo(r * 1.15, 0);
+      ctx.stroke();
+      ctx.fillStyle = full ? '#ffffff' : 'rgba(79,216,255,0.6)';
+      for (let i = 0; i < Math.round(f * 4); i++) ctx.fillRect(-r * 0.2, r * 0.55 - i * r * 0.38, r * 0.4, r * 0.22);
+      ctx.strokeStyle = full ? '#ffffff' : c;
+      ctx.lineWidth = full ? 3 : 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 5, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2);
+      ctx.stroke();
+      break;
+    }
+    case 'polaridade': {
+      // símbolo do diodo; vira de lado e muda de cor quando a polaridade inverte
+      const p = e.def.behavior.polarity!;
+      const rev = Math.floor((t - e.bornAt) / p.every) % 2 === 1;
+      const col = e.flash > 0 ? '#ffffff' : rev ? '#6fb6ff' : c;
+      ctx.fillStyle = '#1a1220';
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.save();
+      if (rev) ctx.scale(-1, 1);
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.5, -r * 0.5);
+      ctx.lineTo(r * 0.3, 0);
+      ctx.lineTo(-r * 0.5, r * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(r * 0.4, -r * 0.5);
+      ctx.lineTo(r * 0.4, r * 0.5);
+      ctx.moveTo(-r * 0.95, 0);
+      ctx.lineTo(r * 0.95, 0);
+      ctx.stroke();
+      ctx.restore();
+      break;
+    }
+    case 'altatensao': {
+      // núcleo de ferro com dois enrolamentos; campo visível durante a elevação
+      const up = t < e.jamUntil;
+      ctx.lineWidth = 2.4;
+      ctx.strokeRect(-r * 0.65, -r * 0.75, r * 1.3, r * 1.5);
+      ctx.strokeStyle = e.flash > 0 ? '#ffffff' : '#c98a4b';
+      for (let i = 0; i < 5; i++) {
+        const y = -r * 0.55 + i * r * 0.27;
+        ctx.beginPath();
+        ctx.moveTo(-r, y);
+        ctx.lineTo(-r * 0.3, y + 2);
+        ctx.stroke();
+        if (i % 2 === 0) {
+          ctx.beginPath();
+          ctx.moveTo(r * 0.3, y);
+          ctx.lineTo(r, y + 2);
+          ctx.stroke();
+        }
+      }
+      ctx.fillRect(-2, -r * 0.35, 4, r * 0.7);
+      if (up) {
+        ctx.save();
+        ctx.globalAlpha = 0.08;
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.arc(0, 0, e.def.behavior.jam!.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 0.55;
+        ctx.strokeStyle = c;
+        ctx.setLineDash([8, 8]);
+        ctx.lineDashOffset = -t * 30;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+      }
       break;
     }
     case 'apagao': {

@@ -116,6 +116,7 @@ export function drawMapBackground(ctx: CanvasRenderingContext2D, map: MapDef): v
 const PATH_COLORS: Record<MapTheme, { edge: string; fill: string; line: string }> = {
   pcb: { edge: '#1d3552', fill: '#0d1724', line: 'rgba(201,138,75,0.22)' },
   scope: { edge: '#1b4a36', fill: '#07140f', line: 'rgba(120,255,170,0.35)' },
+  core: { edge: '#3b2457', fill: '#10091c', line: 'rgba(95,242,232,0.32)' },
   bridge: { edge: '#2a4a22', fill: '#0c160c', line: 'rgba(127,227,107,0.25)' },
   substation: { edge: '#4a3c1c', fill: '#14110a', line: 'rgba(242,191,74,0.28)' },
   chip: { edge: '#3a3f4a', fill: '#101318', line: 'rgba(200,210,225,0.25)' },
@@ -286,6 +287,65 @@ function decorate(ctx: CanvasRenderingContext2D, map: MapDef): void {
           ctx.stroke();
         }
       }
+      break;
+    }
+    case 'core': {
+      // instalação de contenção: reator central, bobinas, transformadores, painéis e dutos
+      const cx = 560;
+      const cy = 270;
+      for (let i = 4; i >= 1; i--) {
+        ctx.strokeStyle = `rgba(175,120,255,${0.07 + (4 - i) * 0.03})`;
+        ctx.lineWidth = 5;
+        ctx.setLineDash(i % 2 ? [22, 10] : []);
+        ctx.beginPath();
+        ctx.arc(cx, cy, i * 27, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(95,242,232,0.16)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 16, 0, Math.PI * 2);
+      ctx.fill();
+      // distorção eletromagnética
+      ctx.strokeStyle = 'rgba(255,95,240,0.1)';
+      ctx.lineWidth = 1;
+      for (let k = 0; k < 7; k++) {
+        ctx.beginPath();
+        for (let a = 0; a <= 64; a++) {
+          const ang = (a / 64) * Math.PI * 2;
+          const rr = 118 + k * 9 + Math.sin(ang * (5 + k)) * 5;
+          if (a === 0) ctx.moveTo(cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr);
+          else ctx.lineTo(cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr);
+        }
+        ctx.stroke();
+      }
+      // transformadores e painéis nas bordas
+      for (const [x, y] of [[40, 190], [40, 320], [780, 40], [780, 440], [480, 20], [480, 500]]) {
+        ctx.fillStyle = 'rgba(143,120,200,0.1)';
+        ctx.fillRect(x, y, 70, 30);
+        ctx.strokeStyle = 'rgba(175,140,255,0.28)';
+        ctx.strokeRect(x, y, 70, 30);
+        for (let i = 0; i < 4; i++) ctx.strokeRect(x + 8 + i * 15, y + 6, 8, 18);
+      }
+      // bobinas de indução
+      ctx.strokeStyle = 'rgba(201,138,75,0.28)';
+      ctx.lineWidth = 2;
+      for (const [x, y] of [[230, 220], [230, 320], [900, 130], [900, 410]]) {
+        for (let i = 0; i < 5; i++) {
+          ctx.beginPath();
+          ctx.ellipse(x, y - 18 + i * 9, 18, 5, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      // cabos de alta tensão e dutos de refrigeração
+      ctx.strokeStyle = 'rgba(95,242,232,0.12)';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(0, 225);
+      ctx.bezierCurveTo(300, 200, 380, 250, cx, cy);
+      ctx.moveTo(0, 315);
+      ctx.bezierCurveTo(300, 340, 380, 290, cx, cy);
+      ctx.stroke();
       break;
     }
     case 'pcb':

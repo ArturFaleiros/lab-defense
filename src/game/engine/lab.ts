@@ -1,5 +1,6 @@
 import { DIFFICULTIES, modifiersFor } from '../data/difficulty';
 import { ENEMIES } from '../data/enemies';
+import { rollTypeResist } from '../data/balance';
 import { MAPS } from '../data/maps';
 import { TRAITS } from '../data/traits';
 import { UNITS, UNIT_ORDER, type UnitDef } from '../data/units';
@@ -77,6 +78,7 @@ export function labConfig({ map, difficulty, variant = 1 }: LabScenario): MatchC
     enemySpeed: d.speed,
     progressiveResist: safeDiff === 'impossivel',
     modifiers: modifiersFor(stage, safeDiff),
+    typeResist: rollTypeResist(Math.random, safeDiff),
     blocked: [],
     showDamage: true,
   };

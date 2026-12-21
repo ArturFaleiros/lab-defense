@@ -64,6 +64,17 @@ server/          API (sessão por nick, perfil, partidas com re-simulação, ran
 scripts/         empacotamento das funções (build-api) e servidor local (dev-api)
 ```
 
+## Patch 1.4.1 — Proteção do Núcleo Eletromagnético
+
+- Vida-base dos inimigos ×2 (Singularidade no Impossível: ×1,5) e recompensa por eliminação ×0,75 (arredondada para baixo). Valores e fórmulas em `src/game/data/balance.ts`; o cadastro mantém os números originais.
+- Tipos de dano em uma fonte única (`src/game/data/damageTypes.ts`).
+- Difícil/Impossível: uma resistência de 15–30% a um tipo de dano por partida, somada à do inimigo (teto de 90%).
+- Novos inimigos: Capacitor de Sobrecarga, Diodo de Polaridade Reversa e Transformador de Alta Tensão.
+- Novas unidades: Osciloscópio Digital (conclua 5-1) e Forno de Indução (conclua 5-3).
+- Nova fase única `F-2` após a 11-3; unidades secretas com +30% de dano-base.
+- Balanceamento: com as novas regras, 2-3 exige evolução II e 4-3 evolução III para o jogador automático; a F-2 só é vencida por composições fortes.
+- Partidas iniciadas antes da atualização e enviadas depois não passam na verificação do servidor. Recordes antigos foram mantidos.
+
 ## Patch 1.4
 
 - **Laboratório Especial** (Modos → Laboratório Especial): sala de treinamento livre, só no navegador; nada é salvo nem enviado ao servidor (`src/game/engine/lab.ts`).

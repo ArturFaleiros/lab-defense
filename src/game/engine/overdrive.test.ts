@@ -361,7 +361,7 @@ describe('§10 dificuldades', () => {
     for (const d of ['normal', 'dificil', 'impossivel'] as Difficulty[]) {
       const eng = engineFor('1-1', ['rele'], d);
       const e = eng.spawnEnemy('curto', 0, 0);
-      const esperado = base * DIFFICULTIES[d].hp * eng.waveHpMul();
+      const esperado = base * 2 * DIFFICULTIES[d].hp * eng.waveHpMul(); // 1.4.1: vida-base ×2
       expect([d, e.maxHp / esperado]).toEqual([d, 1]);
       expect([d, e.speed]).toEqual([d, ENEMIES.curto.speed * DIFFICULTIES[d].speed]);
     }

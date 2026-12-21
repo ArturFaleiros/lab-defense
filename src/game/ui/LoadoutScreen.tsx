@@ -158,6 +158,7 @@ export function LoadoutScreen({ stageId, difficulty = 'normal' }: { stageId: str
               {dd.desc}
             </p>
           )}
+          {mods.length > 0 && <p className="gd-note">Além dos abaixo, cada partida sorteia uma resistência a um tipo de dano (15–30%), revelada ao iniciar.</p>}
           {mods.length > 0 && (
             <ul className="gd-mods">
               {mods.map((m) => (

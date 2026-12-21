@@ -19,7 +19,7 @@ export interface MapDef {
   theme: MapTheme;
 }
 
-export type MapTheme = 'pcb' | 'scope' | 'bridge' | 'substation' | 'chip' | 'line';
+export type MapTheme = 'pcb' | 'scope' | 'bridge' | 'substation' | 'chip' | 'line' | 'core';
 
 /** Senoide amostrada: caminho do mapa do osciloscópio (2 períodos completos). */
 function sine(): Vec[] {
@@ -91,7 +91,7 @@ export const MAPS = {
 
 /* ------------------------------ Patch 1.1 ------------------------------ */
 
-export const EXPANSION_MAPS: Record<'osciloscopio' | 'ponte' | 'subestacao' | 'chip' | 'transmissao', MapDef> = {
+export const EXPANSION_MAPS: Record<'osciloscopio' | 'ponte' | 'subestacao' | 'chip' | 'transmissao' | 'contencao', MapDef> = {
   osciloscopio: {
     id: 'osciloscopio',
     name: 'Tela do Osciloscópio',
@@ -144,8 +144,20 @@ export const EXPANSION_MAPS: Record<'osciloscopio' | 'ponte' | 'subestacao' | 'c
     seed: 83,
     theme: 'line',
   },
+  contencao: {
+    id: 'contencao',
+    name: 'Contenção do Núcleo',
+    desc: 'Duas galerias dão a volta na instalação e se encontram no corredor do núcleo eletromagnético.',
+    paths: [
+      p(-30, 60, 330, 60, 330, 170, 130, 170, 130, 270, 420, 270, 420, 90, 700, 90, 700, 270, 830, 270),
+      p(-30, 480, 330, 480, 330, 370, 130, 370, 130, 270, 420, 270, 420, 450, 700, 450, 700, 270, 830, 270),
+    ],
+    core: { x: 830, y: 270 },
+    seed: 97,
+    theme: 'core',
+  },
 };
 
 Object.assign(MAPS, EXPANSION_MAPS);
 
-export const MAP_ORDER: MapId[] = ['placa', 'bancada', 'barramento', 'malha', 'nucleo', 'osciloscopio', 'ponte', 'subestacao', 'chip', 'transmissao'];
+export const MAP_ORDER: MapId[] = ['placa', 'bancada', 'barramento', 'malha', 'nucleo', 'osciloscopio', 'ponte', 'subestacao', 'chip', 'transmissao', 'contencao'];

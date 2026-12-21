@@ -896,3 +896,54 @@
     animation: none;
   }
 }
+
+/* ---------- 1.4.1: tipo de dano ---------- */
+.gd-dmgtype {
+  margin: 0.45rem 0;
+}
+.gd-dmgtype__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.gd-dmgtype__label,
+.gd-dmgtag {
+  font-family: 'Trebuchet MS', 'Segoe UI Black', 'Chalkboard SE', var(--font);
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 800;
+}
+.gd-dmgtype__label {
+  font-size: 0.72rem;
+  color: var(--text-3);
+}
+.gd-dmgtag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.22rem 0.65rem;
+  font-size: 0.82rem;
+  color: var(--dmg);
+  background: color-mix(in srgb, var(--dmg) 14%, transparent);
+  border: 1.5px solid var(--dmg);
+  border-radius: 999px;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--dmg) 35%, transparent);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--dmg) 55%, transparent);
+  cursor: pointer;
+}
+.gd-dmgtag:hover,
+.gd-dmgtag[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--dmg) 28%, transparent);
+}
+.gd-dmgtype__info {
+  display: grid;
+  gap: 0.2rem;
+  margin-top: 0.4rem;
+  padding: 0.5rem 0.65rem;
+  border-left: 3px solid var(--dmg);
+  background: color-mix(in srgb, var(--dmg) 8%, transparent);
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+}

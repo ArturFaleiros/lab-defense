@@ -1,3 +1,4 @@
+import { SECRET_DAMAGE_MUL } from './balance';
 import { stats, type UnitDef } from './unitTypes';
 
 /**
@@ -549,6 +550,8 @@ const SUPERCONDUTOR: UnitDef = {
   rarity: 'secreto',
   role: 'Resistência zero: a corrente persiste entre alvos e o campo expulsa e desacelera os inimigos próximos.',
   damageType: 'magnetico',
+  // 1.4.1: dano-base das secretas +30%
+  baseDamageMul: SECRET_DAMAGE_MUL,
   behavior: 'super',
   cost: 900,
   limit: 1,

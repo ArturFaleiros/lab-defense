@@ -94,6 +94,13 @@ export interface EnemyBehavior {
    * uma única vez por chefe; nenhuma proteção convencional evita a remoção.
    */
   annihilate?: { at: number; charge: number };
+  /* ---------- 1.4.1 ---------- */
+  /** Capacitor de Sobrecarga: a cada `every` s andando, ganha escudo e impulso e solta um pulso */
+  surge?: { every: number; shield: number; boost: number; dur: number; radius: number; stun: number };
+  /** Diodo de Polaridade Reversa: alterna a cada `every` s os tipos que bloqueia */
+  polarity?: { every: number; amount: number; sets: DamageType[][] };
+  /** Transformador de Alta Tensão: durante a janela de `jam`, aliados na área recebem menos dano */
+  guard?: number;
 }
 
 export type PhaseAction = 'emp' | 'shield' | 'blackout' | 'spawnFuga' | 'spawnTrans' | 'open';
@@ -739,6 +746,76 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     ],
     tech: 'Oscilação parasita é uma oscilação não projetada, sustentada por indutâncias e capacitâncias parasitas das trilhas e dos encapsulamentos. Com realimentação involuntária e ganho suficiente, o circuito oscila em alta frequência e contamina tudo ao redor.',
     counter: 'Temporizadores estáveis (Cristal, CI 555) impõem a frequência correta e causam dano extra. Diodos e Isolamento protegem as unidades da interferência.',
+  },
+
+  /* ========================= Patch 1.4.1 ========================= */
+
+  sobrecapacitor: {
+    id: 'sobrecapacitor',
+    name: 'Capacitor de Sobrecarga',
+    hp: 340,
+    speed: 44,
+    armor: 2,
+    reward: 32,
+    leak: 2,
+    radius: 15,
+    color: '#4fd8ff',
+    resist: {},
+    behavior: { surge: { every: 6, shield: 0.25, boost: 0.4, dur: 2.5, radius: 90, stun: 1 }, elite: true },
+    traits: [
+      'Carrega enquanto avança (anel visível)',
+      'Carga cheia (6 s): escudo de 25% da vida e +40% de velocidade por 2,5 s, e desativa por 1 s as unidades a até 90',
+      'Interromper (atordoar) esvazia metade da carga',
+    ],
+    tech: 'Um capacitor acumula carga e energia no campo elétrico (E = ½CV²) e pode devolvê-la quase instantaneamente. Acima da tensão nominal, o dielétrico não suporta e a descarga é violenta.',
+    counter: 'Interrompa antes de encher (relé, CI 555, capacitor) ou elimine-o dentro dos primeiros 6 s. Diodos reduzem o pulso.',
+  },
+
+  polaridade: {
+    id: 'polaridade',
+    name: 'Diodo de Polaridade Reversa',
+    hp: 400,
+    speed: 48,
+    armor: 2,
+    reward: 34,
+    leak: 2,
+    radius: 15,
+    color: '#ff8fb1',
+    resist: {},
+    behavior: {
+      polarity: { every: 5, amount: 0.6, sets: [['comutacao', 'descarga'], ['magnetico', 'termico']] },
+      elite: true,
+    },
+    traits: [
+      'Alterna a polaridade a cada 5 s (a seta indica qual)',
+      'Seta para a frente (rosa): recebe 60% menos dano de comutação e descarga',
+      'Seta invertida (azul): recebe 60% menos dano magnético e térmico',
+      'Grampeamento nunca é bloqueado',
+    ],
+    tech: 'O diodo conduz em um sentido (polarização direta) e bloqueia no outro (reversa). Inverter a polaridade muda quais caminhos a corrente consegue percorrer.',
+    counter: 'Misture tipos de dano: enquanto um par é bloqueado, o outro passa. Diodos (grampeamento) funcionam sempre.',
+  },
+
+  altatensao: {
+    id: 'altatensao',
+    name: 'Transformador de Alta Tensão',
+    hp: 700,
+    speed: 34,
+    armor: 4,
+    reward: 46,
+    leak: 3,
+    radius: 18,
+    color: '#ffe066',
+    resist: { magnetico: 0.85 },
+    behavior: { jam: { radius: 130, amount: 0.25, every: 8, dur: 3 }, guard: 0.3, controlResist: 0.3, elite: true },
+    traits: [
+      'A cada 8 s eleva a tensão por 3 s, criando um campo de raio 130',
+      'No campo: inimigos (inclusive ele) recebem 30% menos dano',
+      'No campo: unidades perdem 25% de cadência (diodo e Isolamento protegem)',
+      'Resiste a dano magnético (−15%) e a controle (30%)',
+    ],
+    tech: 'O transformador eleva a tensão na razão das espiras (V₂/V₁ = N₂/N₁). Tensões maiores exigem distâncias de isolação maiores e produzem campos elétricos intensos ao redor.',
+    counter: 'Guarde habilidades e dano em rajada para quando o campo estiver desligado; proteja com diodos as unidades na rota.',
   },
 
   /* ---- §13: chefe final do modo Impossível ---- */

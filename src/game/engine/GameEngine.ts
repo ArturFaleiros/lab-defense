@@ -14,8 +14,11 @@ import {
   UNITS,
   type UnitDef,
   type UnitStats,
+  damageTypesOf,
 } from '../data/units';
 import { isCapsuleMilestone, rollCapsule, type CapsuleRoll } from '../progress/capsules';
+import { enemyHpMul, killReward, stackResist, type TypeResist } from '../data/balance';
+import { DAMAGE_TYPES } from '../data/damageTypes';
 import type { DamageType, Difficulty, EnemyId, LoadoutEntry, TargetPriority, UnitClass, UnitId } from '../types';
 import { PathGeo, rng } from './geometry';
 import { computeStats, dpsEstimate, needsBranch, placeCost, rlSteadyDps, upgradeCost } from './stats';
@@ -273,6 +276,11 @@ export interface EnemyInst {
   /** Oscilador Parasita / Arco Voltaico: tempo do próprio ciclo de interferência */
   tD: number;
   jamUntil: number;
+  /** 1.4.1: leitura do Osciloscópio */
+  markUntil: number;
+  markAmt: number;
+  /** 1.4.1: Capacitor de Sobrecarga — escudo temporário */
+  surgeUntil: number;
   /** §13: estado da aniquilação (0 = não começou, 1 = carregando, 2 = executada) */
   annih: number;
   annihAt: number;
@@ -378,6 +386,8 @@ export interface MatchConfig {
   enemyHp?: number;
   enemySpeed?: number;
   modifiers?: ModifierId[];
+  /** 1.4.1: resistência por categoria sorteada para esta partida (Difícil/Impossível) */
+  typeResist?: TypeResist | null;
   blocked?: BlockedZone[];
   /** fração inicial da rampa de vida da fase (a última onda sempre chega a 100%) */
   rampStart?: number;
@@ -485,8 +495,8 @@ const freshBuff = (): Buff => ({
 });
 
 /** Comportamentos que atacam diretamente (afetados por “sobrecarga” e sincronizados pelo 555). */
-const ATTACKERS = new Set(['bolt', 'pulse', 'amplifier', 'heat', 'chain', 'wave', 'switching', 'hv', 'opamp', 'plasma']);
-const DIRECT_OVERLOAD = new Set(['bolt', 'pulse', 'amplifier', 'heat', 'chain', 'switching', 'hv', 'opamp', 'plasma']);
+const ATTACKERS = new Set(['bolt', 'pulse', 'amplifier', 'heat', 'chain', 'wave', 'switching', 'hv', 'opamp', 'plasma', 'probe', 'induction']);
+const DIRECT_OVERLOAD = new Set(['bolt', 'pulse', 'amplifier', 'heat', 'chain', 'switching', 'hv', 'opamp', 'plasma', 'probe', 'induction']);
 /** 1.2: comportamentos ofensivos (qualquer um que cause dano) — usado pelos modificadores. */
 const OFFENSIVE = new Set([...ATTACKERS, 'beam', 'capacitor', 'super', 'zone', 'timer', 'crystal']);
 
@@ -502,6 +512,7 @@ export class GameEngine extends Store<number> implements Tickable {
   readonly map: MapDef;
   readonly paths: PathGeo[];
   readonly modifiers: ModifierId[];
+  readonly typeResist: TypeResist | null;
   readonly blocked: BlockedZone[];
   /** trechos ressonantes (modificador Ressonância magnética): [início, fim] por caminho, em distância */
   readonly resonantZones: [number, number][][];
@@ -553,6 +564,7 @@ export class GameEngine extends Store<number> implements Tickable {
     this.map = MAPS[config.stage.map];
     this.paths = this.map.paths.map((p) => new PathGeo(p));
     this.modifiers = config.modifiers ?? [];
+    this.typeResist = config.typeResist ?? null;
     this.blocked = config.blocked ?? config.stage.blocked ?? [];
     this.rand = config.rand ?? rng(9173 + config.stage.id.length * 31);
     this.resonantZones = this.paths.map((p) =>
@@ -1367,13 +1379,15 @@ export class GameEngine extends Store<number> implements Tickable {
     const ramp = this.waveHpMul();
     const mul = (def.boss ? Math.pow(ramp, 0.75) : ramp) * hpMul;
     // dificuldade: aplicada sobre os valores-base (não se acumula com a rampa da fase)
-    const hp = def.hp * (this.config.enemyHp ?? 1) * mul;
+    // 1.4.1: vida-base ×2 (Singularidade no Impossível ×1,5), uma única vez, antes dos demais multiplicadores
+    const hp = def.hp * enemyHpMul(def.id, this.config.difficulty) * (this.config.enemyHp ?? 1) * mul;
     // a recompensa acompanha metade do aumento de vida da fase, para a economia não estagnar
     const rewardMul = Math.min(def.boss ? 2 : 3, 1 + (mul - 1) * 0.5);
     const e: EnemyInst = {
       uid: this.uidSeq++,
       def,
-      reward: Math.round(def.reward * rewardMul),
+      // 1.4.1: recompensa por eliminação −25%
+      reward: killReward(def.reward * rewardMul),
       hp,
       maxHp: hp,
       shield: 0,
@@ -1437,12 +1451,33 @@ export class GameEngine extends Store<number> implements Tickable {
       satUntil: 0,
       tD: 0,
       jamUntil: 0,
+      markUntil: 0,
+      markAmt: 0,
+      surgeUntil: 0,
       annih: 0,
       annihAt: 0,
     };
     this.moveTo(e, d);
     this.enemies.push(e);
     return e;
+  }
+
+  /** 1.4.1: tipos bloqueados agora pelo Diodo de Polaridade Reversa. */
+  polarityOf(e: EnemyInst): DamageType[] {
+    const p = e.def.behavior.polarity;
+    if (!p) return [];
+    return p.sets[Math.floor((this.time - e.bornAt) / p.every) % p.sets.length];
+  }
+
+  /** 1.4.1: proteção concedida por Transformadores de Alta Tensão elevando a tensão (não acumula). */
+  guardMul(e: EnemyInst): number {
+    let guard = 0;
+    for (const o of this.enemies) {
+      const b = o.def.behavior;
+      if (!b.guard || !b.jam || !o.alive || this.time >= o.jamUntil) continue;
+      if ((o.x - e.x) ** 2 + (o.y - e.y) ** 2 <= b.jam.radius * b.jam.radius) guard = Math.max(guard, b.guard);
+    }
+    return 1 - guard;
   }
 
   /** Tipo de dano contra o qual a Sobretensão está protegida agora (null = nenhum). */
@@ -1531,6 +1566,24 @@ export class GameEngine extends Store<number> implements Tickable {
       }
       /* ---------------- 1.2 — §4: mecânicas dos inimigos novos ---------------- */
 
+      // 1.4.1 — Capacitor de Sobrecarga: carrega andando e descarrega (escudo, impulso e pulso)
+      if (b.surge) {
+        const s = b.surge;
+        if (e.surgeUntil && t >= e.surgeUntil) {
+          e.surgeUntil = 0;
+          e.shield = 0;
+        }
+        if (t >= e.stunUntil && !e.surgeUntil) e.tA += dt;
+        if (e.tA >= s.every) {
+          e.tA = 0;
+          e.surgeUntil = t + s.dur;
+          e.shield = Math.max(e.shield, s.shield * e.maxHp);
+          e.boostUntil = t + s.dur;
+          e.boostAmt = s.boost;
+          this.emp(e.x, e.y, s.radius, s.stun, s.stun * 0.4, e.def.color);
+          this.addFx({ kind: 'discharge', x: e.x, y: e.y, r: s.radius, dur: 0.6, color: e.def.color });
+        }
+      }
       // Supercapacitor Instável: acumula carga (vira escudo) ao longo do percurso
       if (b.accumulate && e.charge < b.accumulate.max) {
         e.charge = Math.min(b.accumulate.max, e.charge + b.accumulate.rate * dt);
@@ -2111,6 +2164,10 @@ export class GameEngine extends Store<number> implements Tickable {
       const d = MODIFIERS[m];
       sources.push({ code: d.code, kind: 'mod', label: d.name, value: d.math, detail: d.tech });
     }
+    const tr = this.typeResist;
+    if (tr && damageTypesOf(def).includes(tr.type)) {
+      sources.push({ code: 'RES', kind: 'debuff', label: 'Resistência da partida', value: `inimigos −${fmtPct(tr.pct)} de dano ${DAMAGE_TYPES[tr.type].name.toLowerCase()}`, detail: 'Modificador desta partida (aplicado no alvo, não nos atributos)' });
+    }
     for (const s of u.buff.syn) sources.push({ code: 'ATK', kind: 'syn', label: SYNERGIES.find((x) => x.id === s)!.name, value: 'sinergia ativa', detail: SYNERGY_BY_ID[s].effect });
 
     // --- valores finais: exatamente os do combate ---
@@ -2128,7 +2185,7 @@ export class GameEngine extends Store<number> implements Tickable {
     };
 
     return {
-      baseDamage: base.damage,
+      baseDamage: base.damage * (def.baseDamageMul ?? 1),
       leveledDamage: leveled.damage,
       damageMul,
       finalDamage: leveled.damage * damageMul,
@@ -2205,9 +2262,64 @@ export class GameEngine extends Store<number> implements Tickable {
         return this.actOpamp(u, dt, sp);
       case 'plasma':
         return this.actPlasma(u, dt, sp);
+      case 'probe':
+        return this.actProbe(u, dt, sp);
+      case 'induction':
+        return this.actInduction(u, dt, sp);
       case 'aura':
         return;
     }
+  }
+
+  /** 1.4.1 — Osciloscópio: pulso que mede o alvo e o deixa exposto a toda a equipe. */
+  private actProbe(u: UnitInst, dt: number, sp: number): void {
+    u.cd -= dt * sp;
+    if (u.cd > 0) return;
+    const targets = this.pick(u, this.rangeOf(u), u.stats.targets);
+    if (!targets.length) {
+      u.cd = 0;
+      return;
+    }
+    const dmg = u.stats.damage * this.dmgMul(u);
+    for (const e of targets) {
+      this.hit(e, dmg, u.def.damageType!, u);
+      if (e.alive) {
+        e.markAmt = this.time < e.markUntil ? Math.max(e.markAmt, u.stats.mark) : u.stats.mark;
+        e.markUntil = this.time + u.stats.markDur;
+      }
+      this.addFx({ kind: 'beam', x: u.x, y: u.y, x2: e.x, y2: e.y, r: 0, dur: 0.16, color: u.def.color });
+      u.aimX = e.x;
+      u.aimY = e.y;
+    }
+    u.lastFire = this.time;
+    u.cd = u.stats.interval;
+    this.sfxSoft('zap');
+  }
+
+  /** 1.4.1 — Forno de Indução: golpe magnético em área + calor, mais forte contra grupos. */
+  private actInduction(u: UnitInst, dt: number, sp: number): void {
+    u.cd -= dt * sp;
+    if (u.cd > 0) return;
+    const [target] = this.pick(u, this.rangeOf(u), 1);
+    if (!target) {
+      u.cd = 0;
+      return;
+    }
+    const r = u.stats.splash;
+    const { x: cx, y: cy } = target;
+    const group = this.enemies.filter((e) => e.alive && (e.x - cx) ** 2 + (e.y - cy) ** 2 <= (r + e.def.radius) ** 2);
+    const mul = this.dmgMul(u);
+    const dmg = u.stats.damage * mul * (1 + Math.min(u.stats.clusterMax, Math.max(0, group.length - 1) * u.stats.cluster));
+    for (const e of group) {
+      this.hit(e, dmg, 'magnetico', u);
+      if (e.alive && !e.open) this.addHeat(e, u.stats.heat + (e.armor > 0 ? 1 : 0), u.stats.heatMax, u.stats.heatCoef * mul, u.uid);
+    }
+    this.addFx({ kind: 'pulse', x: cx, y: cy, r, dur: 0.5, color: u.def.color });
+    u.aimX = cx;
+    u.aimY = cy;
+    u.lastFire = this.time;
+    u.cd = u.stats.interval;
+    this.sfxSoft('pulse');
   }
 
   /* ================================================================== */
@@ -2498,6 +2610,8 @@ export class GameEngine extends Store<number> implements Tickable {
     const own = 1 - (e.def.behavior.controlResist ?? 0);
     const st = (e.def.boss ? stun * 0.5 : stun) * own * (1 - this.controlResist());
     if (st <= 0) return;
+    // 1.4.1: interromper o Capacitor de Sobrecarga drena metade da carga acumulada
+    if (e.def.behavior.surge && this.time >= e.stunUntil) e.tA *= 0.5;
     e.stunUntil = Math.max(e.stunUntil, this.time + st);
     e.vulnUntil = Math.max(e.vulnUntil, this.time + st + 0.6);
     this.stats.stuns++;
@@ -3037,7 +3151,10 @@ export class GameEngine extends Store<number> implements Tickable {
     if (!e.alive || amount <= 0) return;
     if (e.open && type !== 'magnetico') return; // circuito aberto: só a indução o atinge
     let m = e.def.resist[type] ?? 1;
+    /** resistência PRÓPRIA ativa contra o tipo (base do acúmulo aditivo do modificador 1.4.1) */
+    let own = m;
     if (this.time < e.vulnUntil) m *= 1 + VULN_BONUS;
+    if (this.time < e.markUntil) m *= 1 + e.markAmt;
     if (e.def.behavior.saturates && type === 'magnetico') m *= Math.max(0.35, 1 - e.magTaken / (e.maxHp * 0.9));
     if (u?.entry.trait === 'precisao' && (e.def.boss || e.armor > 0)) m *= 1.25;
     if (u && e.def.weakTo?.[u.def.id]) m *= e.def.weakTo[u.def.id]!;
@@ -3052,7 +3169,10 @@ export class GameEngine extends Store<number> implements Tickable {
 
     // Dielétrico Rompido: durante a ruptura perde as resistências e sofre dano extra
     if (bh.dielectric) {
-      if (now < e.dielUntil) m = (m / (e.def.resist[type] ?? 1)) * 1.25;
+      if (now < e.dielUntil) {
+        m = (m / (e.def.resist[type] ?? 1)) * 1.25;
+        own = 1;
+      }
       else if (ELECTRIC_TYPES.has(type)) {
         e.diel += amount * m;
         if (e.diel >= bh.dielectric.threshold) {
@@ -3079,8 +3199,18 @@ export class GameEngine extends Store<number> implements Tickable {
     const cyc = bh.cycleResist;
     if (cyc && now >= (bh.reverse ? 0 : 0)) {
       const idx = Math.floor((now - e.bornAt) / cyc.every) % cyc.types.length;
-      if (cyc.types[idx] === type) m *= 1 - cyc.amount;
+      if (cyc.types[idx] === type) {
+        m *= 1 - cyc.amount;
+        own *= 1 - cyc.amount;
+      }
     }
+    // 1.4.1 — Diodo de Polaridade Reversa: a polaridade escolhe quais tipos ele bloqueia
+    if (bh.polarity && this.polarityOf(e).includes(type)) {
+      m *= 1 - bh.polarity.amount;
+      own *= 1 - bh.polarity.amount;
+    }
+    // 1.4.1 — Transformador de Alta Tensão: campo de proteção ao redor dele
+    m *= this.guardMul(e);
 
     // Saturação Profunda: o magnético preenche o medidor em vez de reduzir a vida
     if (bh.satMeter && now >= e.satUntil) {
@@ -3105,8 +3235,12 @@ export class GameEngine extends Store<number> implements Tickable {
     // janela de saturação total: sem resistências e sem blindagem
     if (bh.satMeter && now < e.satUntil) {
       m = m / (e.def.resist[type] ?? 1);
+      own = 1;
       pierce = true;
     }
+    // 1.4.1: resistência da partida, somada à própria (teto de 90%)
+    const tr = this.typeResist;
+    if (tr && tr.type === type && own > 0) m *= stackResist(own, tr.pct) / own;
     if (this.modifiers.includes('instabilidade_circuito')) m *= e.def.boss || e.def.behavior.elite ? 0.8 : 0.92;
     // 1.2 — §11: resistências concedidas por modificadores (permanentes, aplicadas uma vez)
     if (type === 'magnetico' && this.modifiers.includes('blindagem_faraday')) m *= 0.65;

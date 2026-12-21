@@ -12,7 +12,9 @@ import { CAPSULE_TABLE, PITY_LIMIT, pityRemaining } from '../progress/capsules';
 import { EnemyIcon, fmt, Meter, Modal, pct, UnitIcon } from './common';
 import { UnitPanel } from './UnitPanel';
 import { AbilityBar } from './AbilityBar';
-import { ModifierIntro } from './ModifierIntro';
+import { ModifierIntro, typeResistText } from './ModifierIntro';
+import { DAMAGE_TYPES } from '../data/damageTypes';
+import { ShieldHalf } from 'lucide-react';
 import { UnitManager } from './UnitManager';
 import { Button } from '../../components/ui';
 
@@ -150,6 +152,16 @@ export function ModBar({ eng }: { eng: GameEngine }) {
           </span>
         );
       })}
+      {eng.typeResist && (
+        <span
+          className="gd-modchip is-on"
+          style={{ ['--mod' as string]: DAMAGE_TYPES[eng.typeResist.type].color }}
+          title={typeResistText(eng.typeResist)}
+        >
+          <ShieldHalf size={12} /> Resistência {DAMAGE_TYPES[eng.typeResist.type].name.toLowerCase()} −{Math.round(eng.typeResist.pct * 100)}%
+          <em>partida inteira</em>
+        </span>
+      )}
       {eng.time < eng.incomeHaltUntil && (
         <span className="gd-modchip is-on" style={{ ['--mod' as string]: '#ff4d4d' }}>
           Rejeição de carga: sem geração por {Math.ceil(eng.incomeHaltUntil - eng.time)} s
@@ -538,7 +550,7 @@ export function MatchScreen({ engine: eng, onExit }: { engine: GameEngine; onExi
             </div>
           )}
           {intro && eng.config.difficulty && (
-            <ModifierIntro modifiers={eng.modifiers} difficulty={eng.config.difficulty} onDone={() => setIntro(false)} />
+            <ModifierIntro typeResist={eng.typeResist} modifiers={eng.modifiers} difficulty={eng.config.difficulty} onDone={() => setIntro(false)} />
           )}
           {eng.paused && !over && !confirm && !capsuleOpen && (
             <button type="button" className="gd-pauseov" onClick={() => eng.setPaused(false)}>

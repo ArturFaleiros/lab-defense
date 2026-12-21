@@ -294,6 +294,13 @@ export const QUIZZES: Record<string, QuizDef> = {
     correct: 0,
     explanation: 'Acima de um limiar, o dispositivo conduz e grampeia a tensão, desviando a energia do surto — a mesma ideia do diodo TVS em circuitos eletrônicos.',
   },
+  'qF-2': {
+    id: 'qF-2',
+    question: 'Em um diodo ideal, o que acontece quando a polaridade da tensão é invertida?',
+    options: ['Ele bloqueia a corrente (polarização reversa)', 'Ele conduz com o dobro da corrente', 'Ele passa a armazenar energia como um indutor', 'Nada muda'],
+    correct: 0,
+    explanation: 'Em polarização reversa a junção PN praticamente não conduz (só a corrente de fuga), até o limite de tensão reversa.',
+  },
   'q11-3': {
     id: 'q11-3',
     question: 'Qual propriedade define um material supercondutor abaixo da temperatura crítica?',

@@ -192,6 +192,11 @@ export function sanitize(raw: unknown): Profile {
   }
   const secrets: Profile['secrets'] = {};
   for (const [k, v] of Object.entries(r.secrets ?? {})) if (k in UNITS && typeof v === 'number') secrets[k as UnitId] = v;
+  // 1.4.1: quem já concluiu a fase recebe as unidades que ela passou a desbloquear
+  for (const [id, rec] of Object.entries(stages)) {
+    if (!rec.cleared) continue;
+    for (const u of STAGE_BY_ID[id]?.unlocks ?? []) if (!units.includes(u)) units.push(u);
+  }
   // a unidade secreta só existe na coleção se tiver sido descoberta
   const cleanUnits = units.filter((u) => !UNITS[u].secret || secrets[u]);
   const loadout = Array.isArray(r.loadout) ? r.loadout.filter((u): u is UnitId => cleanUnits.includes(u)).slice(0, LOADOUT_SIZE) : base.loadout;

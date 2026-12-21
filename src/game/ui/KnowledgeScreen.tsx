@@ -5,14 +5,17 @@ import { ENEMIES } from '../data/enemies';
 import { SYNERGIES } from '../data/synergies';
 import { GLOSSARY } from '../data/knowledge';
 import { STAGE_BY_ID } from '../data/stages';
-import { CLASS_LABEL, DAMAGE_LABEL, RARITIES, UNITS, UNIT_ORDER } from '../data/units';
+import { CLASS_LABEL, DAMAGE_LABEL, damageTypesOf, RARITIES, UNITS, UNIT_ORDER } from '../data/units';
 import { useSession } from '../session';
 import type { DamageType, EnemyId } from '../types';
 import { EnemyIcon, UnitIcon } from './common';
+import { DAMAGE_ICONS, DamageTypeTag } from './DamageType';
+import { killReward, patchedHp, SINGULARITY_IMPOSSIBLE_HP_MUL, TYPE_RESIST_RANGE } from '../data/balance';
+import { DAMAGE_TYPES, DAMAGE_TYPE_ORDER } from '../data/damageTypes';
 import { TechInfo } from './UnitPanel';
 import { Callout, Formula, Segmented, Tex } from '../../components/ui';
 
-type Tab = 'unidades' | 'inimigos' | 'modificadores' | 'sinergias' | 'glossario' | 'formulas';
+type Tab = 'danos' | 'unidades' | 'inimigos' | 'modificadores' | 'sinergias' | 'glossario' | 'formulas';
 
 const ENEMY_ORDER = Object.keys(ENEMIES) as EnemyId[];
 
@@ -42,6 +45,7 @@ export function KnowledgeScreen({ initial }: { initial?: Tab }) {
           ariaLabel="Seção"
           options={[
             { id: 'unidades', label: 'Componentes' },
+            { id: 'danos', label: 'Tipos de dano' },
             { id: 'inimigos', label: 'Falhas' },
             { id: 'modificadores', label: 'Dificuldades' },
             { id: 'sinergias', label: 'Sinergias' },
@@ -85,10 +89,32 @@ export function KnowledgeScreen({ initial }: { initial?: Tab }) {
             ) : (
               <>
                 <h2 className="gd-h2">{UNITS[unit].name}</h2>
+                <DamageTypeTag key={unit} id={unit} />
                 <TechInfo id={unit} />
               </>
             )}
           </div>
+        </div>
+      )}
+
+      {tab === 'danos' && (
+        <div className="gd-modgrid">
+          {DAMAGE_TYPE_ORDER.map((t) => {
+            const d = DAMAGE_TYPES[t];
+            const Icon = DAMAGE_ICONS[d.icon];
+            const users = UNIT_ORDER.filter((u) => damageTypesOf(UNITS[u]).includes(t) && (!UNITS[u].secret || profile.units.includes(u)));
+            return (
+              <div key={t} className="gd-card gd-modcard" style={{ borderLeft: `3px solid ${d.color}` }}>
+                <strong style={{ color: d.color }}>
+                  <Icon size={14} /> {d.name}
+                </strong>
+                <p className="gd-text">{d.summary}</p>
+                <p className="gd-note">Base técnica: {d.tech}</p>
+                <p className="gd-counter">No jogo: {d.inGame}</p>
+                <span className="gd-muted">Unidades: {users.map((u) => UNITS[u].short).join(', ')}</span>
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -109,7 +135,10 @@ export function KnowledgeScreen({ initial }: { initial?: Tab }) {
                 <dl className="gd-kv gd-kv--tight">
                   <div>
                     <dt>Vida base</dt>
-                    <dd>{e.hp}</dd>
+                    <dd>
+                      {patchedHp(e.hp)}
+                      {id === 'singularidade' ? ` (Impossível: ${e.hp * SINGULARITY_IMPOSSIBLE_HP_MUL})` : ''}
+                    </dd>
                   </div>
                   <div>
                     <dt>Velocidade</dt>
@@ -126,7 +155,7 @@ export function KnowledgeScreen({ initial }: { initial?: Tab }) {
                   <div>
                     <dt>Recompensa / vidas</dt>
                     <dd>
-                      {e.reward} / {e.leak >= 99 ? 'todas' : e.leak}
+                      {killReward(e.reward)} / {e.leak >= 99 ? 'todas' : e.leak}
                     </dd>
                   </div>
                 </dl>
@@ -148,9 +177,10 @@ export function KnowledgeScreen({ initial }: { initial?: Tab }) {
       {tab === 'modificadores' && (
         <div className="gd-formulas">
           <Callout kind="info" title="Como as dificuldades funcionam">
-            Normal, Difícil e Impossível têm 12, 15 e 25 ondas. Vida e velocidade de todos os inimigos (inclusive chefes e inimigos gerados
-            durante a partida) são multiplicadas sobre os valores-base: +15%, +25% e +45%. Difícil e Impossível somam escoltas de elite e
-            modificadores — cada um com uma resposta possível.
+            Normal, Difícil e Impossível têm 12, 15 e 25 ondas. Sobre a vida-base, a vida é multiplicada por{' '}
+            {DIFFICULTY_ORDER.map((d) => `×${String(DIFFICULTIES[d].hp).replace('.', ',')}`).join(', ')}. Difícil e Impossível somam escoltas de
+            elite, modificadores e uma resistência aleatória por partida: um tipo de dano passa a ser reduzido entre{' '}
+            {TYPE_RESIST_RANGE.min * 100}% e {TYPE_RESIST_RANGE.max * 100}%, somado à resistência própria do inimigo (teto de 90%).
           </Callout>
           <div className="gd-diffgrid">
             {DIFFICULTY_ORDER.map((d) => (

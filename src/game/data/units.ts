@@ -2,6 +2,7 @@ import type { UnitId } from '../types';
 import { stats, type UnitDef } from './unitTypes';
 import { EXPANSION_UNITS } from './unitsExpansion';
 import { OVERDRIVE_UNITS } from './unitsOverdrive';
+import { UNITS_141 } from './units141';
 
 export * from './unitTypes';
 
@@ -741,7 +742,7 @@ const BASE_UNITS: Record<'rele' | 'bobina' | 'fonte' | 'indutor' | 'diodo' | 'ca
   },
 };
 
-export const UNITS: Record<UnitId, UnitDef> = { ...BASE_UNITS, ...EXPANSION_UNITS, ...OVERDRIVE_UNITS };
+export const UNITS: Record<UnitId, UnitDef> = { ...BASE_UNITS, ...EXPANSION_UNITS, ...OVERDRIVE_UNITS, ...UNITS_141 };
 
 /** Ordem de exibição (1.1 depois das originais; 1.2 no fim). */
 export const UNIT_ORDER: UnitId[] = [
@@ -767,20 +768,23 @@ export const UNIT_ORDER: UnitId[] = [
   'cristal',
   'ampop',
   'plasma',
+  // Patch 1.4.1
+  'oscilo',
+  'forno',
 ];
 
 /** Unidades com bobina (recebem bônus quando protegidas por diodo — referência ao flyback). */
-export const INDUCTIVE_UNITS: UnitId[] = ['rele', 'bobina', 'indutor', 'rl', 'oscilador', 'tesla', 'trafopot', 'cristal'];
+export const INDUCTIVE_UNITS: UnitId[] = ['rele', 'bobina', 'indutor', 'rl', 'oscilador', 'tesla', 'trafopot', 'cristal', 'forno'];
 
 /* ---------------------------------------------------------------------- */
 /* 1.2: categorias usadas pelos modificadores (§11) e pelas sinergias      */
 /* ---------------------------------------------------------------------- */
 
 /** Unidades cujo funcionamento depende de junções semicondutoras. */
-export const SEMICONDUCTOR_UNITS: UnitId[] = ['diodo', 'transistor', 'retificador', 'ci555', 'mosfet', 'igbt', 'ampop', 'cristal'];
+export const SEMICONDUCTOR_UNITS: UnitId[] = ['diodo', 'transistor', 'retificador', 'ci555', 'mosfet', 'igbt', 'ampop', 'cristal', 'oscilo'];
 
 /** Unidades cujo dano vem de núcleo/campo magnético. */
-export const MAGNETIC_UNITS: UnitId[] = ['bobina', 'indutor', 'rl', 'oscilador', 'transformador', 'trafopot', 'supercondutor'];
+export const MAGNETIC_UNITS: UnitId[] = ['bobina', 'indutor', 'rl', 'oscilador', 'transformador', 'trafopot', 'supercondutor', 'forno'];
 
 /** Unidades baseadas em transistores (sofrem a Falha de comutação). */
 export const TRANSISTOR_UNITS: UnitId[] = ['transistor', 'mosfet', 'igbt', 'ampop'];

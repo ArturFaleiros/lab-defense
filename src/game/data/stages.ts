@@ -104,6 +104,9 @@ const ENEMY_IDS: EnemyId[] = [
   'saturacaoprofunda',
   'parasita',
   'singularidade',
+  'sobrecapacitor',
+  'polaridade',
+  'altatensao',
 ];
 
 export function parseWave(src: string): WaveDef {
@@ -136,6 +139,7 @@ export const CHAPTERS = [
   { n: 9, title: 'Subestação de Distribuição', theme: 'Curto-circuito, núcleos saturados, harmônicas e ressonância.' },
   { n: 10, title: 'Interior do Circuito Integrado', theme: 'Semicondutores, lógica e temporização (CI 555).' },
   { n: 11, title: 'Linha de Transmissão', theme: 'Sistema trifásico, para-raios e o Apagão Total.' },
+  { n: 12, title: 'F2 · Núcleo em Colapso', theme: 'Batalha final contra a Singularidade Eletromagnética.' },
 ];
 
 export const STAGES: StageDef[] = [
@@ -518,6 +522,7 @@ export const STAGES: StageDef[] = [
     ),
     objectives: [{ kind: 'noLeak' }, { kind: 'maxUnits', n: 10 }],
     reward: { ec: 320, xp: 420 },
+    unlocks: ['oscilo'],
     quiz: 'q5-1',
     requires: '4-3',
     tips: ['Fontes DC no início pagam as melhorias das ondas finais.'],
@@ -578,6 +583,7 @@ export const STAGES: StageDef[] = [
     ),
     objectives: [{ kind: 'noLeak' }, { kind: 'noSell' }],
     reward: { ec: 380, xp: 480 },
+    unlocks: ['forno'],
     quiz: 'q5-3',
     requires: '5-2',
     tips: ['Evolua suas unidades principais antes desta fase.'],
@@ -1112,6 +1118,42 @@ export const STAGES: StageDef[] = [
     unlocks: ['tesla'],
     requires: '11-2',
     tips: ['Compre o que precisar antes dos 75% de vida do chefe: depois, a renda para por 8 s.', 'Na fase final do chefe, só dano magnético o atinge quando o circuito abre.'],
+  },
+
+  // ---------------- 1.4.1: F2 — fase única ----------------
+  {
+    id: 'F-2',
+    mode: 'campaign',
+    chapter: 12,
+    variant: 1,
+    name: 'F2 Proteção do Núcleo Eletromagnético',
+    concept: 'Batalha final contra a singularidade eletromagnética',
+    briefing:
+      'Batalha final contra a singularidade eletromagnética. A instalação de contenção está entrando em colapso: três novas falhas avançam à frente dela. Aos 25% de vida, a Singularidade destrói TODAS as unidades — guarde créditos para reconstruir.',
+    map: 'contencao',
+    startCredits: 1800,
+    lives: 25,
+    hpScale: 1.8,
+    elites: ['sobrecapacitor', 'polaridade', 'altatensao', 'saturado'],
+    waves: waves(
+      'curto*20/0.5#0, curto*20/0.5#1',
+      'surto*20/0.35, sobrecapacitor*3/2.5@4',
+      'polaridade*4/2.2, ruido*8/1@3',
+      'altatensao*2/5, sobrecarga*8/1.2@3',
+      'isolamento*12/0.8, sobrecapacitor*4/2@4',
+      'arco*1#0, arco*1@6#1, polaridade*4/2@3',
+      'altatensao*3/4, ambulante*14/0.6@4',
+      'saturado*4/2.4, sobrecapacitor*5/1.6@5',
+      'polaridade*8/1.3, fuga*12/0.8@4',
+      'cascata*1, altatensao*3/4@5',
+      'sobrecapacitor*6/1.4, polaridade*6/1.6@4, altatensao*3/4@8',
+      'singularidade*1~0.2, sobrecapacitor*3/5@8, polaridade*3/5@16',
+    ),
+    objectives: [{ kind: 'maxLeaks', n: 5 }, { kind: 'minClasses', n: 5 }],
+    reward: { ec: 900, xp: 1100 },
+    quiz: 'qF-2',
+    requires: '11-3',
+    tips: ['A Singularidade destrói todas as unidades aos 25%: chegue lá com créditos guardados.', 'Misture tipos de dano: o Diodo de Polaridade bloqueia um par de cada vez.'],
   },
 
   // ---------------- Modo de chefes e desafios ----------------

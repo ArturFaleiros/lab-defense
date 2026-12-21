@@ -1,3 +1,4 @@
+import { SECRET_DAMAGE_MUL } from './balance';
 import { stats, type UnitDef } from './unitTypes';
 
 /**
@@ -521,6 +522,8 @@ const PLASMA: UnitDef = {
   rarity: 'secreto',
   role: 'Descargas encadeadas que ionizam o ar: dano em área, dano contínuo acumulado e uma habilidade suprema eletromagnética.',
   damageType: 'descarga',
+  // 1.4.1: dano-base das secretas +30%
+  baseDamageMul: SECRET_DAMAGE_MUL,
   behavior: 'plasma',
   cost: 950,
   limit: 1,

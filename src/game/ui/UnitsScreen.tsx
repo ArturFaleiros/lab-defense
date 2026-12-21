@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { ArrowUpCircle, CheckCircle2, HelpCircle, Link2, Lock, Sparkles, Zap } from 'lucide-react';
 import { SYNERGIES } from '../data/synergies';
 import { TRAITS, TRAIT_ORDER } from '../data/traits';
-import { CLASS_LABEL, DAMAGE_LABEL, RARITIES, UNITS, UNIT_ORDER } from '../data/units';
+import { CLASS_LABEL, RARITIES, UNITS, UNIT_ORDER } from '../data/units';
 import { computeStats, maxLevel, placeCost } from '../engine/stats';
 import { evolveCost, levelInfo, loadoutEntries, unlockedTraits } from '../progress/profile';
 import { session, useSession } from '../session';
 import type { Rarity, Tier, UnitId } from '../types';
 import { ClassTags, fmt, UnitIcon } from './common';
 import { statRows, TechInfo } from './UnitPanel';
+import { DamageTypeTag } from './DamageType';
 import { Button } from '../../components/ui';
 
 export function UnitsScreen({ initial }: { initial?: UnitId }) {
@@ -147,8 +148,8 @@ export function UnitsScreen({ initial }: { initial?: UnitId }) {
               <p className="gd-text">{def.role}</p>
               <p className="gd-muted">
                 Custo {placeCost(entry)} créditos · limite {def.limit} por partida
-                {def.damageType ? ` · dano ${DAMAGE_LABEL[def.damageType].toLowerCase()}` : ''}
               </p>
+              <DamageTypeTag key={sel} id={sel} />
             </div>
           </div>
 

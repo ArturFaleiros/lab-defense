@@ -105,6 +105,7 @@ export function StageDetail({ stage }: { stage: StageDef }) {
         {mods.length > 0 && (
           <>
             <div className="gd-sub">Modificadores ativos</div>
+            <p className="gd-note">Além dos abaixo, cada partida sorteia uma resistência a um tipo de dano (15–30%), revelada ao iniciar.</p>
             <ul className="gd-mods">
               {mods.map((m) => (
                 <li key={m} style={{ borderColor: MODIFIERS[m].color }}>

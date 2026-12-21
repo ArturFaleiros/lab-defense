@@ -1,4 +1,5 @@
 import type { DamageType, Rarity, UnitClass, UnitId } from '../types';
+import { DAMAGE_TYPE_ORDER, DAMAGE_TYPES } from './damageTypes';
 
 /**
  * Tipos e utilitários das definições de unidades (separados para que `units.ts` e
@@ -33,7 +34,12 @@ export type Behavior =
   /** Amp. operacional: ganho por estágios em vários alvos, com saturação (clipping) */
   | 'opamp'
   /** Plasma de alta frequência: descargas encadeadas com ionização e dano contínuo */
-  | 'plasma';
+  | 'plasma'
+  // 1.4.1
+  /** Osciloscópio: pulsos que “leem” o alvo e o deixam vulnerável a toda a equipe */
+  | 'probe'
+  /** Forno de indução: correntes parasitas (dano magnético + calor), melhor em grupos */
+  | 'induction';
 
 export interface UnitStats {
   damage: number;
@@ -112,6 +118,13 @@ export interface UnitStats {
   ion: number;
   ionMax: number;
   ionCoef: number;
+  /* ---------- 1.4.1 ---------- */
+  /** osciloscópio: dano extra que o alvo lido recebe (0,15 = +15%) e duração */
+  mark: number;
+  markDur: number;
+  /** forno: dano extra por inimigo adicional na área e o teto */
+  cluster: number;
+  clusterMax: number;
 }
 
 export const ZERO_STATS: UnitStats = {
@@ -165,6 +178,10 @@ export const ZERO_STATS: UnitStats = {
   ion: 0,
   ionMax: 0,
   ionCoef: 0,
+  mark: 0,
+  markDur: 0,
+  cluster: 0,
+  clusterMax: 0,
 };
 
 export const stats = (p: Partial<UnitStats>): UnitStats => ({ ...ZERO_STATS, ...p });
@@ -253,6 +270,10 @@ export interface UnitDef {
   rarity: Rarity;
   role: string;
   damageType: DamageType | null;
+  /** 1.4.1: segundo tipo de dano, para unidades que causam dois */
+  secondaryType?: DamageType;
+  /** 1.4.1: multiplicador do dano-base (e do dano dos níveis) — unidades secretas */
+  baseDamageMul?: number;
   behavior: Behavior;
   cost: number;
   /** máximo de unidades deste tipo por partida */
@@ -304,10 +325,9 @@ export const CLASS_LABEL: Record<UnitClass, string> = {
   Defense: 'Defesa',
 };
 
-export const DAMAGE_LABEL: Record<DamageType, string> = {
-  magnetico: 'Magnético',
-  comutacao: 'Comutação',
-  descarga: 'Descarga',
-  grampeamento: 'Grampeamento',
-  termico: 'Térmico',
-};
+export const DAMAGE_LABEL = Object.fromEntries(DAMAGE_TYPE_ORDER.map((t) => [t, DAMAGE_TYPES[t].name])) as Record<DamageType, string>;
+
+/** Todos os tipos de dano que a unidade causa (vazio = não causa dano direto). */
+export function damageTypesOf(def: UnitDef): DamageType[] {
+  return [def.damageType, def.secondaryType].filter((t): t is DamageType => !!t);
+}

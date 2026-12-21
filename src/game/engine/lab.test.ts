@@ -112,7 +112,7 @@ describe('Laboratório Especial', () => {
     const s = (id: UnitId, tier: 0 | 1 | 2, level = 0) => computeStats({ id, tier, trait: null }, level, 0);
     expect(s('rele', 1).damage / s('rele', 0).damage).toBeCloseTo(1.5);
     expect(s('oscilador', 0).damage).toBe(84);
-    expect(s('supercondutor', 0).damage).toBe(675);
+    expect(s('supercondutor', 0).damage).toBe(877.5); // 1.4.1: secretas +30%
     expect(s('supercondutor', 2).damage / s('supercondutor', 0).damage).toBeCloseTo(1.7);
     expect(s('plasma', 2).damage / s('plasma', 0).damage).toBeCloseTo(1.6);
     expect(maxLevel({ id: 'supercondutor', tier: 2, trait: null })).toBe(maxLevel({ id: 'supercondutor', tier: 1, trait: null }) + 3);

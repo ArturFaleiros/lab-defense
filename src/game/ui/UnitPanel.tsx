@@ -3,12 +3,13 @@ import { ArrowUpCircle, BookOpen, ChevronDown, ChevronUp, Coins, Sparkles, X } f
 import { TRAITS } from '../data/traits';
 import { MODIFIERS } from '../data/difficulty';
 import { SYNERGY_BY_ID } from '../data/synergies';
-import { DAMAGE_LABEL, RARITIES, UNITS, type UnitStats } from '../data/units';
+import { RARITIES, UNITS, type UnitStats } from '../data/units';
 import type { GameEngine, UnitInst } from '../engine/GameEngine';
 import { capacitorCycle, computeStats, levelsFor, maxLevel, needsBranch, rlSteadyDps, upgradeCost } from '../engine/stats';
 import type { LoadoutEntry, TargetPriority } from '../types';
 import { ClassTags, fmt, Meter, pct, UnitIcon } from './common';
 import { EffectRow } from './effects';
+import { DamageTypeTag } from './DamageType';
 import { Button, Formula, Segmented } from '../../components/ui';
 
 type Row = [label: string, value: (s: UnitStats) => string];
@@ -130,6 +131,23 @@ export function statRows(entry: LoadoutEntry): Row[] {
         ['Intervalo', (s) => sec(s.interval)],
         ['Saltos', (s) => String(s.chains)],
         ['Mantido por salto', (s) => pct(s.chainDecay)],
+        ['Alcance', (s) => fmt(s.range)],
+      ];
+    case 'probe':
+      return [
+        ['Dano do pulso', (s) => fmt(s.damage, 1)],
+        ['Intervalo', (s) => sec(s.interval)],
+        ['Alcance', (s) => fmt(s.range)],
+        ['Canais (alvos)', (s) => String(s.targets)],
+        ['Leitura: dano extra no alvo', (s) => `+${pct(s.mark)} por ${sec(s.markDur)}`],
+      ];
+    case 'induction':
+      return [
+        ['Dano magnético (área)', (s) => fmt(s.damage, 1)],
+        ['Raio', (s) => fmt(s.splash)],
+        ['Intervalo', (s) => sec(s.interval)],
+        ['Calor no máximo (k·n²/s)', (s) => fmt(s.heatCoef * s.heatMax * s.heatMax, 1)],
+        ['Bônus por inimigo extra', (s) => `+${pct(s.cluster)} (até +${pct(s.clusterMax)})`],
         ['Alcance', (s) => fmt(s.range)],
       ];
     case 'super':
@@ -508,7 +526,6 @@ export function UnitPanel({ eng, u, onClose }: { eng: GameEngine; u: UnitInst; o
           <ClassTags id={def.id} />
           <span className="gd-muted">
             <span style={{ color: RARITIES[def.rarity].color }}>{RARITIES[def.rarity].name}</span> · Nível {u.level}/{maxLevel(u.entry)}
-            {def.damageType ? ` · dano ${DAMAGE_LABEL[def.damageType].toLowerCase()}` : ''}
             {u.branch >= 0 && def.branches ? ` · ${def.branches[u.branch].name}` : ''}
           </span>
         </div>
@@ -516,6 +533,7 @@ export function UnitPanel({ eng, u, onClose }: { eng: GameEngine; u: UnitInst; o
           <X size={16} />
         </button>
       </div>
+      <DamageTypeTag id={def.id} />
       <p className="gd-role">{def.role}</p>
       {trait && (
         <p className="gd-traitline" style={{ borderColor: trait.color }}>

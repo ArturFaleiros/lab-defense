@@ -545,6 +545,7 @@ const MAP_MODIFIERS: Record<MapId, { dificil: ModifierId[]; impossivel: Modifier
   subestacao: { dificil: ['sobrecarga_eletrica', 'queda_rendimento'], impossivel: ['sobrecarga_sistemica', 'colapso_tensao', 'dreno_energetico'] },
   chip: { dificil: ['interferencia_em', 'sobrecarga_eletrica'], impossivel: ['interferencia_critica', 'falha_isolamento', 'sobrecarga_sistemica'] },
   transmissao: { dificil: ['instabilidade_tensao', 'oscilacao_frequencia'], impossivel: ['ressonancia_magnetica', 'instabilidade_circuito', 'colapso_tensao'] },
+  contencao: { dificil: ['interferencia_em', 'instabilidade_tensao'], impossivel: ['interferencia_critica', 'colapso_tensao', 'instabilidade_circuito'] },
 };
 
 /** Ordem canônica dos modificadores (base determinística do sorteio). */
@@ -617,13 +618,14 @@ export function modifiersFor(stage: StageDef, diff: Difficulty): ModifierId[] {
  * intermediários, para que cada cenário tenha um desafio de contrajogo diferente.
  */
 const CHAPTER_ELITES: Record<number, EnemyId[]> = {
-  0: ['franco', 'saturado', 'sobretensao', 'dieletrico', 'parasita'],
+  0: ['franco', 'saturado', 'sobretensao', 'dieletrico', 'parasita', 'polaridade'],
   1: ['franco', 'sobrecarga', 'ambulante'],
   2: ['fuga', 'sobrecarga', 'ambulante'],
-  3: ['sobretensao', 'emi', 'reverso'],
-  4: ['aberto', 'fuga', 'supercap'],
-  5: ['saturado', 'franco', 'emi', 'faraday', 'voltaico'],
-  6: ['saturado', 'sobretensao', 'aberto', 'dieletrico', 'saturacaoprofunda', 'parasita'],
+  3: ['sobretensao', 'emi', 'reverso', 'polaridade'],
+  4: ['aberto', 'fuga', 'supercap', 'sobrecapacitor'],
+  5: ['saturado', 'franco', 'emi', 'faraday', 'voltaico', 'sobrecapacitor'],
+  6: ['saturado', 'sobretensao', 'aberto', 'dieletrico', 'saturacaoprofunda', 'parasita', 'altatensao'],
+  12: ['sobrecapacitor', 'polaridade', 'altatensao', 'saturado'],
 };
 
 /** §13: chefe final exclusivo do modo Impossível. */

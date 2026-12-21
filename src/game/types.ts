@@ -28,7 +28,10 @@ export type UnitId =
   | 'trafopot'
   | 'cristal'
   | 'ampop'
-  | 'plasma';
+  | 'plasma'
+  // 1.4.1
+  | 'oscilo'
+  | 'forno';
 
 export type EnemyId =
   | 'curto'
@@ -61,7 +64,11 @@ export type EnemyId =
   | 'voltaico'
   | 'saturacaoprofunda'
   | 'parasita'
-  | 'singularidade';
+  | 'singularidade'
+  // 1.4.1
+  | 'sobrecapacitor'
+  | 'polaridade'
+  | 'altatensao';
 
 export type UnitClass = 'DPS' | 'Burst' | 'Support' | 'Control' | 'Economy' | 'Hybrid' | 'Defense';
 
@@ -92,7 +99,9 @@ export type MapId =
   | 'ponte'
   | 'subestacao'
   | 'chip'
-  | 'transmissao';
+  | 'transmissao'
+  // 1.4.1
+  | 'contencao';
 
 export interface Vec {
   x: number;

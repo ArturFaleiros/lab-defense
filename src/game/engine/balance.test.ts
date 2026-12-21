@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN, STAGES, STAGE_BY_ID } from '../data/stages';
 import type { Difficulty, LoadoutEntry, UnitId } from '../types';
-import { runBot } from './bot';
+import { EXPERT_PRESETS, runBot, runExpert } from './bot';
 import { GameEngine } from './GameEngine';
 import { buildConfig } from './setup';
 
@@ -49,9 +49,9 @@ export function teamFor(stageId: string, tierOverride?: 0 | 1 | 2): { loadout: L
   return { loadout: ids.map((id) => ({ id, tier, trait: null })), order };
 }
 
-export function play(stageId: string, upgrades = true, maxUnits = 14, difficulty: Difficulty = 'normal') {
+export function play(stageId: string, upgrades = true, maxUnits = 14, difficulty: Difficulty = 'normal', tier?: 0 | 1 | 2) {
   const stage = STAGE_BY_ID[stageId];
-  const team = teamFor(stageId);
+  const team = teamFor(stageId, tier);
   const eng = new GameEngine(buildConfig(stage, team.loadout, false, difficulty));
   runBot(eng, { order: team.order, upgrades, maxUnits });
   return eng;
@@ -72,8 +72,18 @@ describe('balanceamento (bot automático, dificuldade Normal)', () => {
     expect(eng.phase).toBe('lost');
   });
 
-  it('toda a campanha é vencível no Normal com evolução permanente plausível', () => {
-    for (const s of CAMPAIGN) expect([s.id, play(s.id).phase]).toEqual([s.id, 'won']);
+  // 1.4.1 (vida ×2, recompensa −25%): 2-3 passa a exigir a evolução II e 4-3 a evolução III.
+  // A F2 é o confronto final e é verificada com as composições de especialista.
+  it('toda a campanha é vencível no Normal com evolução permanente', () => {
+    for (const s of CAMPAIGN) {
+      if (s.id === 'F-2') continue;
+      const won = play(s.id).phase === 'won' || play(s.id, true, 14, 'normal', 2).phase === 'won';
+      expect([s.id, won]).toEqual([s.id, true]);
+    }
+  }, 400_000);
+
+  it('a F2 é vencível no Normal por uma composição forte', () => {
+    expect(EXPERT_PRESETS.some((p) => runExpert(STAGE_BY_ID['F-2'], p, 'normal').phase === 'won')).toBe(true);
   }, 400_000);
 
   /**
