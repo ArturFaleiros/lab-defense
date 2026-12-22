@@ -1,4 +1,5 @@
 import type { UnitId } from '../types';
+import { INDUCTIVE_UNITS } from './units';
 
 /**
  * Sinergias específicas entre componentes (Patch 1.1). Cada uma tem base técnica e efeito
@@ -34,7 +35,7 @@ export const SYNERGIES: SynergyDef[] = [
     id: 'flyback',
     name: 'Diodo de flyback',
     source: ['diodo'],
-    target: ['rele', 'bobina', 'indutor', 'rl', 'oscilador', 'tesla'],
+    target: INDUCTIVE_UNITS,
     range: 'aura',
     effect: 'Componentes com bobina protegidos por um diodo causam +15% de dano.',
     why: 'O diodo em antiparalelo dá caminho à corrente da bobina no desligamento e evita o pico de tensão.',

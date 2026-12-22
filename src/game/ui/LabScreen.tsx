@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, ChevronsUp, Coins, FlaskConical, Pause, Play, RotateCcw, Trash2, X } from 'lucide-react';
+import { patchedHp } from '../data/balance';
 import { DIFFICULTIES } from '../data/difficulty';
 import { ENEMIES } from '../data/enemies';
 import { MAP_ORDER, MAPS } from '../data/maps';
@@ -21,8 +22,8 @@ import { session, useEngineVersion } from '../session';
 import type { Difficulty, EnemyId, LoadoutEntry, TraitId, UnitId, Vec } from '../types';
 import { registerTickable, unregisterTickable } from '../../simulations/engine';
 import { AbilityBar } from './AbilityBar';
-import { EnemyIcon, fmt, MapPreview, UnitIcon } from './common';
-import { BossBar, ModBar } from './MatchScreen';
+import { EnemyIcon, fmt, ignoresShortcuts, MapPreview, UnitIcon } from './common';
+import { BossBar, ModBar, PRIO_CYCLE } from './MatchScreen';
 import { UnitManager } from './UnitManager';
 import { statRows, UnitPanel } from './UnitPanel';
 import { useBoard } from './useBoard';
@@ -137,18 +138,41 @@ function LabRoom({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (e.ctrlKey || e.metaKey || (t && /INPUT|SELECT|TEXTAREA|BUTTON/.test(t.tagName))) return;
+      if (e.ctrlKey || e.metaKey || ignoresShortcuts(e.target)) return;
       const k = e.key.toLowerCase();
+      // mesmos atalhos da partida (as dicas de tela citam as teclas)
+      if (e.altKey) {
+        const alvo = /^[1-9]$/.test(k) ? eng.units.filter((u) => u.def.ability && u.stats.ability)[Number(k) - 1] : undefined;
+        if (alvo) {
+          e.preventDefault();
+          eng.useAbility(alvo.uid);
+        }
+        return;
+      }
       if (k === 'escape') {
         if (placing) cancel();
         else setSelected(null);
-      } else if (k === ' ' && started) {
-        e.preventDefault();
-        eng.setPaused(!eng.paused);
-      } else if ((k === 'x' || k === 'delete') && selected !== null) {
-        eng.sell(selected);
+        return;
       }
+      if (k === ' ') {
+        // sem isto, o Espaço reativaria o último botão clicado (ex.: Reiniciar)
+        e.preventDefault();
+        (e.target as HTMLElement).blur?.();
+        if (started) eng.setPaused(!eng.paused);
+        return;
+      }
+      if (k === 'm') {
+        setSelected(null);
+        setTab((t) => (t === 'gerenciar' ? 'unidades' : 'gerenciar'));
+        return;
+      }
+      const u = selected !== null ? eng.unit(selected) : undefined;
+      if (!u) return;
+      if (k === 'x' || k === 'delete') eng.sell(u.uid);
+      if (k === 'u') eng.upgrade(u.uid);
+      if (k === 'q') eng.useAbility(u.uid);
+      if (k === 'l') eng.setLock(u.uid, !u.locked);
+      if (k === 't') eng.setPriority(u.uid, PRIO_CYCLE[(PRIO_CYCLE.indexOf(u.priority) + 1) % PRIO_CYCLE.length]);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -481,7 +505,7 @@ function EnemiesTab({ eng }: { eng: LabEngine }) {
           <h3 className="gd-h3">{boss ? 'Chefes' : 'Inimigos comuns'}</h3>
           <div className="gd-lab__grid">
             {ENEMY_IDS.filter((e) => !!ENEMIES[e].boss === boss).map((e) => (
-              <button key={e} type="button" onClick={() => summon(e)} title={`${ENEMIES[e].traits.join(' · ')}\nVida-base ${fmt(ENEMIES[e].hp)}`}>
+              <button key={e} type="button" onClick={() => summon(e)} title={`${ENEMIES[e].traits.join(' · ')}\nVida-base ${fmt(patchedHp(ENEMIES[e].hp))}`}>
                 <EnemyIcon id={e} size={34} />
                 <span>{ENEMIES[e].name}</span>
               </button>

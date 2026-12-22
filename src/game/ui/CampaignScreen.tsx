@@ -43,7 +43,7 @@ export function DifficultyPicker({ stageId, value, onChange }: { stageId: string
             <strong>
               {open ? done ? <CheckCircle2 size={13} /> : <Circle size={13} /> : <Lock size={13} />} {def.name}
             </strong>
-            <span>{def.waves} ondas · +{Math.round((def.hp - 1) * 100)}% vida/vel.</span>
+            <span>{def.waves} ondas · +{Math.round((def.hp - 1) * 100)}% vida · +{Math.round((def.speed - 1) * 100)}% vel.</span>
           </button>
         );
       })}
@@ -187,7 +187,7 @@ export function CampaignScreen() {
           <h1 className="gd-h1">Seleção de fases</h1>
           <p className="gd-text">
             As primeiras fases ensinam, as intermediárias testam a compreensão e as finais exigem domínio. Cada fase tem três dificuldades
-            (Normal, Difícil e Impossível). Os capítulos 7 a 11 formam a expansão 1.1 e são liberados ao concluir a fase 4-3.
+            (Normal, Difícil e Impossível). Os capítulos 7 a 11 formam a expansão 1.1 e são liberados ao concluir a fase 4-3. A fase final F2 é liberada ao concluir a 11-3.
           </p>
         </div>
       </div>
@@ -198,7 +198,7 @@ export function CampaignScreen() {
             return (
               <div key={ch.n} className="gd-chapter">
                 <div className="gd-chapter__head">
-                  <span className={`gd-chapter__n${ch.n >= 7 ? ' is-exp' : ''}`}>{ch.n === 6 ? 'F' : ch.n}</span>
+                  <span className={`gd-chapter__n${ch.n >= 7 ? ' is-exp' : ''}`}>{ch.n === 6 ? 'F' : ch.n === 12 ? 'F2' : ch.n}</span>
                   <div>
                     <strong>{ch.title}</strong>
                     <span>{ch.theme}</span>

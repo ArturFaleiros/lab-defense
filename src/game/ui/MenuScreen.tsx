@@ -20,9 +20,9 @@ export function MenuScreen() {
     <div className="gd-page gd-menu">
       <section className="gd-hero">
         <div className="gd-hero__text">
-          <div className="gd-kicker">Experiência complementar do EMLab</div>
+          <div className="gd-kicker">Tower defense educacional de eletrônica</div>
           <h1 className="gd-hero__title">
-            EMLab Defense <span>— Operação Circuito</span>
+            Lab Defense <span>— Operação Circuito</span>
           </h1>
           <p className="gd-hero__sub">
             Anomalias elétricas avançam em direção ao núcleo da instalação. Como engenheiro responsável, posicione componentes
@@ -158,7 +158,7 @@ export function MenuScreen() {
               ))}
             </ul>
           )}
-          <p className="gd-note">Progresso salvo apenas neste navegador (armazenamento local, sem sincronização em nuvem).</p>
+          <p className="gd-note">Progresso salvo no servidor, vinculado ao seu nick; cada partida é verificada antes de gerar recompensas.</p>
         </div>
       </section>
     </div>

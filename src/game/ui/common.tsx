@@ -85,6 +85,15 @@ export function ClassTags({ id }: { id: UnitId }) {
   );
 }
 
+/** O alvo da tecla é um campo (texto/escolha) ou um diálogo: atalhos de jogo não disparam nele. */
+export function ignoresShortcuts(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el?.tagName) return false;
+  if (el.isContentEditable || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || el.closest('.modal')) return true;
+  // caixas de marcar (ex.: "Auto") ficam com o foco após o clique e não bloqueiam atalhos
+  return el.tagName === 'INPUT' && !['checkbox', 'radio', 'button'].includes((el as HTMLInputElement).type);
+}
+
 export function Modal({
   title,
   children,

@@ -684,7 +684,6 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: 0.8rem;
   padding: 1.2rem;
   background: radial-gradient(60% 60% at 50% 45%, rgba(10, 16, 25, 0.93), rgba(8, 12, 19, 0.97));
@@ -700,6 +699,17 @@
   transform: translateY(-18px) scale(0.96);
   opacity: 0;
   pointer-events: none;
+}
+
+/* centraliza com margens automáticas: se não couber, o topo continua alcançável pela rolagem */
+.gd-mintro > * {
+  flex-shrink: 0;
+}
+.gd-mintro > :first-child {
+  margin-top: auto;
+}
+.gd-mintro > :last-child {
+  margin-bottom: auto;
 }
 
 .gd-mintro__head {

@@ -99,10 +99,14 @@ interface ActiveMatch {
 }
 
 let toastSeq = 1;
+/** espera (ms) depois da última mudança de ajuste antes de enviar ao servidor */
+const SETTINGS_DEBOUNCE = 400;
 
 class GameSession extends Store<SessionState> {
   /** partida em andamento (fora do estado público para não ser exposta à interface) */
   #active: ActiveMatch | null = null;
+  #settingsPatch: Partial<Profile['settings']> = {};
+  #settingsTimer = 0;
 
   constructor() {
     super();
@@ -194,6 +198,7 @@ class GameSession extends Store<SessionState> {
   }
 
   async logout(): Promise<void> {
+    await this.flushSettings();
     await this.abandonMatch();
     await api.logout().catch(() => undefined);
     const p = defaultProfile();
@@ -211,8 +216,10 @@ class GameSession extends Store<SessionState> {
   }
 
   private applyPlayer(r: PlayerResponse, achievements: string[] = []): void {
-    configureSound(r.profile.settings.sound, r.profile.settings.volume);
-    this.set({ auth: 'ready', nick: r.nick, profile: r.profile, loadoutIds: this.snap.engine ? this.snap.loadoutIds : r.profile.loadout, saveFailed: false, netError: null });
+    // ajustes ainda não enviados prevalecem sobre a resposta de outra ação
+    const profile = { ...r.profile, settings: { ...r.profile.settings, ...this.#settingsPatch } };
+    configureSound(profile.settings.sound, profile.settings.volume);
+    this.set({ auth: 'ready', nick: r.nick, profile, loadoutIds: this.snap.engine ? this.snap.loadoutIds : r.profile.loadout, saveFailed: false, netError: null });
     for (const id of achievements) {
       const a = ACHIEVEMENTS.find((x) => x.id === id);
       if (a) this.toast(`Conquista: ${a.name} (+${a.ec} EC)`, 'unlock');
@@ -246,7 +253,18 @@ class GameSession extends Store<SessionState> {
     const profile = { ...this.snap.profile, settings: { ...this.snap.profile.settings, ...patch } };
     configureSound(profile.settings.sound, profile.settings.volume);
     this.set({ profile });
-    void this.act(() => api.settings(patch));
+    // arrastar o volume gera dezenas de mudanças: envia só o estado final (limite do servidor)
+    Object.assign(this.#settingsPatch, patch);
+    window.clearTimeout(this.#settingsTimer);
+    this.#settingsTimer = window.setTimeout(() => void this.flushSettings(), SETTINGS_DEBOUNCE);
+  }
+
+  private async flushSettings(): Promise<void> {
+    window.clearTimeout(this.#settingsTimer);
+    if (!Object.keys(this.#settingsPatch).length) return;
+    const patch = this.#settingsPatch;
+    this.#settingsPatch = {};
+    await this.act(() => api.settings(patch));
   }
 
   async evolveUnit(id: UnitId): Promise<boolean> {
@@ -267,7 +285,7 @@ class GameSession extends Store<SessionState> {
 
   resetProgress(): void {
     this.endEngine();
-    void this.act(() => api.reset()).then((r) => {
+    void this.flushSettings().then(() => this.act(() => api.reset())).then((r) => {
       if (r) this.set({ loadoutIds: r.profile.loadout, report: null, summary: null, screen: { id: 'menu' } });
     });
   }
@@ -282,8 +300,10 @@ class GameSession extends Store<SessionState> {
   async startMatch(stageId: string, ids: UnitId[], difficulty: Difficulty = 'normal'): Promise<void> {
     const stage = this.stageFor(stageId);
     if (!stage || this.snap.busy) return;
-    await this.abandonMatch();
+    // marca antes de qualquer espera: um segundo clique não abre outra partida
     this.set({ busy: 'start' });
+    await this.flushSettings();
+    await this.abandonMatch();
     let start;
     try {
       // o servidor confere fase/dificuldade/unidades liberadas e sorteia a semente
@@ -420,7 +440,7 @@ class GameSession extends Store<SessionState> {
     } catch (e) {
       this.onNetError(e);
       this.endEngine();
-      this.set({ engine: null, capsule: null, screen: { id: 'campaign' } });
+      this.set({ engine: null, capsule: null, screen: { id: isEndless(this.snap.stage?.id ?? '') ? 'modes' : 'campaign' } });
     } finally {
       this.set({ busy: null });
     }
@@ -446,7 +466,7 @@ class GameSession extends Store<SessionState> {
 export const session = new GameSession();
 
 // Apenas em desenvolvimento: acesso pelo console para inspeção e testes manuais
-if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __emlabDefense: GameSession }).__emlabDefense = session;
+if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __labDefense: GameSession }).__labDefense = session;
 
 export function useSession(): SessionState {
   return useSyncExternalStore(session.subscribe, session.getSnapshot);

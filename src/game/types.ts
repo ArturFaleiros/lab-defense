@@ -1,5 +1,5 @@
 /**
- * Tipos compartilhados do EMLab Defense.
+ * Tipos compartilhados do Lab Defense.
  *
  * Os atributos de balanceamento ficam centralizados em `data/`; a engine em `engine/` só lê
  * essas definições. Nada aqui depende de React ou do DOM.

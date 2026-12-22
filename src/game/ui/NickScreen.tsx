@@ -96,7 +96,13 @@ export function NickScreen() {
           <span>Nick</span>
           <input
             value={nick}
-            onChange={(e) => setNick(e.target.value)}
+            onChange={(e) => {
+              setNick(e.target.value);
+              // o pedido de código vale só para o nick que já existe
+              setNeedCode(false);
+              setCode('');
+              setError(null);
+            }}
             minLength={3}
             maxLength={16}
             required

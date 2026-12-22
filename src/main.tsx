@@ -14,7 +14,7 @@ import './styles/overdrive.css';
 import './styles/ranking.css';
 import { GameShell } from './game/ui/GameShell';
 
-/** Lab Defense: somente o tower defense, sem o restante do EMLab. */
+/** Lab Defense: ponto de entrada do tower defense. */
 function LabDefense() {
   return (
     <div className="ld-app">

@@ -10,8 +10,8 @@ import type { Difficulty, LoadoutEntry, MapId, Tier, TraitId, UnitId } from '../
 import { PITY_LIMIT, resolveCapsule, SECRET_UNITS, type CapsuleContent, type CapsuleRoll } from './capsules';
 
 /**
- * Progresso permanente do jogador, salvo localmente (localStorage).
- * Não há backend nem sincronização em nuvem: o progresso fica neste navegador.
+ * Progresso permanente do jogador: formato e regras do perfil. O perfil oficial é salvo e
+ * validado pelo servidor.
  *
  * Versão 2 (Patch 1.1): “Créditos de pesquisa (CP)” passaram a se chamar “Energia
  * concatenada (EC)”. Perfis antigos (v1, campo `cp`) são migrados sem perda: o saldo vira EC

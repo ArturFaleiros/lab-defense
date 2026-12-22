@@ -82,7 +82,7 @@ export function ModifierIntro({ typeResist, modifiers, difficulty, onDone }: Mod
             </span>
             <span className="gd-mintro__body">
               <strong>
-                Modificador de partida · Resistência {DAMAGE_TYPES[typeResist.type].name.toLowerCase()}: {Math.round(typeResist.pct * 100)}%
+                Modificador de partida · Resistência a dano: {DAMAGE_TYPES[typeResist.type].name.toLowerCase()} −{Math.round(typeResist.pct * 100)}%
               </strong>
               <span>{typeResistText(typeResist)}</span>
               <span className="gd-mintro__counter">Contrajogo: leve unidades com outros tipos de dano.</span>

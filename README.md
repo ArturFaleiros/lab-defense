@@ -1,6 +1,6 @@
 # Lab Defense — Operação Circuito
 
-Tower defense educacional de eletrônica (relés, bobinas, indutores, diodos…), separado do EMLab.
+Tower defense educacional de eletrônica (relés, bobinas, indutores, diodos…).
 O progresso fica em um banco **PostgreSQL** e cada partida é **verificada pelo servidor**.
 
 ## Como rodar

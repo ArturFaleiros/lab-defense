@@ -26,7 +26,7 @@ import { computeStats, dpsEstimate, needsBranch, placeCost, rlSteadyDps, upgrade
 /**
  * Engine da partida — lógica pura, independente da apresentação.
  *
- * Passo fixo de 1/60 s (tempo de jogo), acumulado a partir do ticker global do EMLab.
+ * Passo fixo de 1/60 s (tempo de jogo), acumulado a partir do ticker global do Lab Defense.
  * A interface React é notificada em ~10 Hz (e imediatamente após comandos); o canvas lê o
  * estado diretamente a cada quadro.
  *
@@ -675,7 +675,7 @@ export class GameEngine extends Store<number> implements Tickable {
 
     if (this.phase === 'prep' && this.autoStart && this.wave >= 0) {
       this.prepTimer -= dt;
-      if (this.prepTimer <= 0) this.startWave();
+      if (this.prepTimer <= 0) this.startWaveInternal();
     }
 
     this.spawn(dt);
@@ -1011,7 +1011,13 @@ export class GameEngine extends Store<number> implements Tickable {
     return this.units.find((u) => u.uid === uid);
   }
 
+  /** Comando público de melhoria (registrado no log do replay). */
   upgrade(uid: number, branch?: number): CommandResult {
+    return this.upgradeInternal(uid, branch);
+  }
+
+  /** A engine usa este caminho: chamar o comando público gravaria a ação no log do replay. */
+  private upgradeInternal(uid: number, branch?: number): CommandResult {
     const u = this.unit(uid);
     if (!u || this.isOver) return { ok: false, reason: 'Unidade inexistente' };
     const cost = upgradeCost(u.entry, u.level);
@@ -1172,7 +1178,7 @@ export class GameEngine extends Store<number> implements Tickable {
     candidatas.sort((a, b) => a.u.autoPriority - b.u.autoPriority || a.cost - b.cost || a.u.uid - b.u.uid);
     const escolhida = candidatas.find((c) => this.credits - c.cost >= AUTO_UPGRADE_RESERVE);
     if (!escolhida) return;
-    const r = this.upgrade(escolhida.u.uid);
+    const r = this.upgradeInternal(escolhida.u.uid);
     if (r.ok) this.stats.autoUpgrades++;
   }
 
@@ -1299,7 +1305,13 @@ export class GameEngine extends Store<number> implements Tickable {
     return { ok: true };
   }
 
+  /** Comando público de chamada de onda (registrado no log do replay). */
   startWave(): CommandResult {
+    return this.startWaveInternal();
+  }
+
+  /** Início automático: não passa pelo comando público (ver `upgradeInternal`). */
+  private startWaveInternal(): CommandResult {
     if (!this.canCallWave) return { ok: false, reason: 'Aguarde o fim da onda' };
     // Chamada antecipada: paga o bônus da onda atual agora, mais um extra
     if (this.phase === 'wave' && this.wave > this.paidThrough) {

@@ -1,6 +1,6 @@
 /**
  * Conteúdo acadêmico do jogo: desafios de conhecimento (pós-fase) e glossário desbloqueável.
- * Todos os valores numéricos são calculados a partir das relações apresentadas no EMLab.
+ * Todos os valores numéricos são calculados a partir das relações apresentadas no Lab Defense.
  */
 
 export interface QuizDef {

@@ -31,8 +31,8 @@ const NAV: { id: Screen['id']; label: string; icon: React.ReactNode }[] = [
 // carregado só quando o jogador abre o laboratório
 const LabScreen = lazy(() => import('./LabScreen'));
 
-/** Jogo completo, independente do EMLab (usado também no Lab Defense). */
-export function GameShell({ onBack, backLabel, brand = 'EMLab Defense' }: { onBack?: () => void; backLabel?: string; brand?: string }) {
+/** Jogo completo: cabeçalho de navegação, telas e partida. */
+export function GameShell({ onBack, backLabel, brand = 'Lab Defense' }: { onBack?: () => void; backLabel?: string; brand?: string }) {
   const s = useSession();
   const lv = levelInfo(s.profile.xp);
   const inMatch = s.screen.id === 'match';

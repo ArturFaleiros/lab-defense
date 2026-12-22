@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Coins, FastForward, Heart, ListTree, LogOut, Pause, Play, RotateCcw, Skull, Waves, X, Zap } from 'lucide-react';
 import { DIFFICULTIES, MODIFIERS } from '../data/difficulty';
 import { ENEMIES } from '../data/enemies';
@@ -9,7 +9,7 @@ import { useBoard } from './useBoard';
 import { session, useEngineVersion, useSession } from '../session';
 import type { EnemyId, TargetPriority, UnitId, Vec } from '../types';
 import { CAPSULE_TABLE, PITY_LIMIT, pityRemaining } from '../progress/capsules';
-import { EnemyIcon, fmt, Meter, Modal, pct, UnitIcon } from './common';
+import { EnemyIcon, fmt, ignoresShortcuts, Meter, Modal, pct, UnitIcon } from './common';
 import { UnitPanel } from './UnitPanel';
 import { AbilityBar } from './AbilityBar';
 import { ModifierIntro, typeResistText } from './ModifierIntro';
@@ -18,7 +18,7 @@ import { ShieldHalf } from 'lucide-react';
 import { UnitManager } from './UnitManager';
 import { Button } from '../../components/ui';
 
-const PRIO_CYCLE: TargetPriority[] = ['primeiro', 'ultimo', 'resistente', 'objetivo'];
+export const PRIO_CYCLE: TargetPriority[] = ['primeiro', 'ultimo', 'resistente', 'objetivo'];
 
 function WavePreview({ eng }: { eng: GameEngine }) {
   const w = eng.peekWave();
@@ -42,8 +42,11 @@ function Hud({
   onQuit,
   onRestart,
   onManager,
+  locked,
 }: {
   eng: GameEngine;
+  /** apresentação dos modificadores na tela: a partida não pode andar por trás dela */
+  locked: boolean;
   onExit: () => void;
   onQuit: () => void;
   onRestart: () => void;
@@ -58,7 +61,7 @@ function Hud({
   else label = total !== null && eng.wave + 1 >= total ? 'Última onda' : 'Onda em andamento';
   return (
     <div className="gd-hud">
-      <button type="button" className="gd-back" onClick={onExit} title="Voltar ao EMLab (a partida fica pausada)">
+      <button type="button" className="gd-back" onClick={onExit} title="Voltar ao menu (a partida fica pausada)">
         <ArrowLeft size={16} />
       </button>
       <div className="gd-hud__stage">
@@ -98,7 +101,7 @@ function Hud({
             </button>
           ))}
         </div>
-        <Button size="sm" iconOnly icon={eng.paused ? <Play /> : <Pause />} onClick={() => eng.setPaused(!eng.paused)} title={eng.paused ? 'Continuar (Espaço)' : 'Pausar (Espaço)'} />
+        <Button size="sm" iconOnly icon={eng.paused ? <Play /> : <Pause />} onClick={() => eng.setPaused(!eng.paused)} disabled={locked} title={eng.paused ? 'Continuar (Espaço)' : 'Pausar (Espaço)'} />
         <label className="gd-auto" title="Iniciar a próxima onda automaticamente após 3 s">
           <input type="checkbox" checked={eng.autoStart} onChange={(e) => eng.setAutoStart(e.target.checked)} /> Auto
         </label>
@@ -106,7 +109,7 @@ function Hud({
           variant={eng.phase === 'prep' ? 'primary' : 'default'}
           size="sm"
           icon={<FastForward />}
-          disabled={!eng.canCallWave}
+          disabled={locked || !eng.canCallWave}
           onClick={() => eng.startWave()}
           title="Próxima onda (N)"
           className={`gd-wavebtn${eng.phase === 'prep' ? ' gd-pulse' : ''}`}
@@ -118,7 +121,7 @@ function Hud({
           Unidades
         </Button>
         <Button size="sm" iconOnly variant="ghost" icon={<RotateCcw />} onClick={onRestart} title="Reiniciar partida" />
-        <Button size="sm" iconOnly variant="ghost" icon={<LogOut />} onClick={onQuit} title="Abandonar e voltar ao menu" />
+        <Button size="sm" iconOnly variant="ghost" icon={<LogOut />} onClick={onQuit} title="Abandonar a partida" />
       </div>
     </div>
   );
@@ -134,6 +137,17 @@ export function ModBar({ eng }: { eng: GameEngine }) {
       {dd && (
         <span className="gd-diffbadge" style={{ ['--diff' as string]: dd.color }} title={dd.desc}>
           {dd.name}
+        </span>
+      )}
+      {/* antes dos demais: em telas estreitas a barra rola e o último item ficava escondido */}
+      {eng.typeResist && (
+        <span
+          className="gd-modchip is-on"
+          style={{ ['--mod' as string]: DAMAGE_TYPES[eng.typeResist.type].color }}
+          title={typeResistText(eng.typeResist)}
+        >
+          <ShieldHalf size={12} /> Resistência: {DAMAGE_TYPES[eng.typeResist.type].name.toLowerCase()} −{Math.round(eng.typeResist.pct * 100)}%
+          <em>partida inteira</em>
         </span>
       )}
       {eng.modifiers.map((m) => {
@@ -152,16 +166,6 @@ export function ModBar({ eng }: { eng: GameEngine }) {
           </span>
         );
       })}
-      {eng.typeResist && (
-        <span
-          className="gd-modchip is-on"
-          style={{ ['--mod' as string]: DAMAGE_TYPES[eng.typeResist.type].color }}
-          title={typeResistText(eng.typeResist)}
-        >
-          <ShieldHalf size={12} /> Resistência {DAMAGE_TYPES[eng.typeResist.type].name.toLowerCase()} −{Math.round(eng.typeResist.pct * 100)}%
-          <em>partida inteira</em>
-        </span>
-      )}
       {eng.time < eng.incomeHaltUntil && (
         <span className="gd-modchip is-on" style={{ ['--mod' as string]: '#ff4d4d' }}>
           Rejeição de carga: sem geração por {Math.ceil(eng.incomeHaltUntil - eng.time)} s
@@ -349,12 +353,26 @@ export function MatchScreen({ engine: eng, onExit }: { engine: GameEngine; onExi
   ui.current.selected = selected;
   ui.current.multi = multi;
 
-  // a apresentação pausa a partida enquanto está na tela
+  // a apresentação pausa a partida; só o fim dela libera (sair da tela mantém a pausa)
   useEffect(() => {
-    if (!intro) return;
-    eng.setPaused(true);
-    return () => eng.setPaused(false);
+    if (intro) eng.setPaused(true);
   }, [intro, eng]);
+  const endIntro = useCallback(() => {
+    setIntro(false);
+    eng.setPaused(false);
+  }, [eng]);
+
+  /* Reiniciar/Abandonar pausam; "Continuar jogando" devolve a partida como estava */
+  const wasRunning = useRef(false);
+  const askConfirm = (kind: 'quit' | 'restart') => {
+    wasRunning.current = !eng.paused;
+    eng.setPaused(true);
+    setConfirm(kind);
+  };
+  const keepPlaying = () => {
+    setConfirm(null);
+    if (wasRunning.current) eng.setPaused(false);
+  };
 
   // unidade selecionada que foi vendida
   const sel = selected !== null ? eng.unit(selected) : undefined;
@@ -444,9 +462,8 @@ export function MatchScreen({ engine: eng, onExit }: { engine: GameEngine; onExi
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || confirm || capsuleOpen || intro) return;
-      const tgt = e.target as HTMLElement | null;
       // §7.6: nunca executar atalhos enquanto o jogador digita em um campo
-      if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'SELECT' || tgt.tagName === 'TEXTAREA' || tgt.isContentEditable)) return;
+      if (ignoresShortcuts(e.target)) return;
       const k = e.key.toLowerCase();
       // §8: Alt + 1–9 ativa a habilidade correspondente na barra
       if (e.altKey) {
@@ -473,6 +490,7 @@ export function MatchScreen({ engine: eng, onExit }: { engine: GameEngine; onExi
       }
       if (k === ' ') {
         e.preventDefault();
+        (e.target as HTMLElement).blur?.();
         eng.setPaused(!eng.paused);
         return;
       }
@@ -505,14 +523,9 @@ export function MatchScreen({ engine: eng, onExit }: { engine: GameEngine; onExi
       <Hud
         eng={eng}
         onExit={onExit}
-        onQuit={() => {
-          eng.setPaused(true);
-          setConfirm('quit');
-        }}
-        onRestart={() => {
-          eng.setPaused(true);
-          setConfirm('restart');
-        }}
+        onQuit={() => askConfirm('quit')}
+        onRestart={() => askConfirm('restart')}
+        locked={intro}
         onManager={() => setManager((v) => !v)}
       />
       <ModBar eng={eng} />
@@ -549,8 +562,8 @@ export function MatchScreen({ engine: eng, onExit }: { engine: GameEngine; onExi
               </Button>
             </div>
           )}
-          {intro && eng.config.difficulty && (
-            <ModifierIntro typeResist={eng.typeResist} modifiers={eng.modifiers} difficulty={eng.config.difficulty} onDone={() => setIntro(false)} />
+          {intro && !confirm && eng.config.difficulty && (
+            <ModifierIntro typeResist={eng.typeResist} modifiers={eng.modifiers} difficulty={eng.config.difficulty} onDone={endIntro} />
           )}
           {eng.paused && !over && !confirm && !capsuleOpen && (
             <button type="button" className="gd-pauseov" onClick={() => eng.setPaused(false)}>
@@ -658,10 +671,10 @@ export function MatchScreen({ engine: eng, onExit }: { engine: GameEngine; onExi
       {confirm && (
         <Modal
           title={confirm === 'quit' ? 'Abandonar a partida?' : 'Reiniciar a partida?'}
-          onClose={() => setConfirm(null)}
+          onClose={keepPlaying}
           actions={
             <>
-              <Button onClick={() => setConfirm(null)}>Continuar jogando</Button>
+              <Button onClick={keepPlaying}>Continuar jogando</Button>
               <Button
                 variant="danger"
                 onClick={() => {

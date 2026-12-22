@@ -36,7 +36,7 @@ export function ModesScreen() {
             <InfinityIcon size={18} /> Modo infinito
           </h3>
           <p className="gd-text">
-            Ondas procedurais cada vez mais difíceis, com um chefe a cada 10 ondas. Recompensa: 8 EC e 15 XP por onda concluída. A cada 5 ondas: 50% de chance de uma Cápsula Energética (70–140 EC ou a unidade secreta).
+            Ondas procedurais cada vez mais difíceis, com um chefe a cada 10 ondas. Recompensa: 8 EC e 15 XP por onda concluída. A cada 5 ondas: 50% de chance de uma Cápsula Energética (50–100 EC, 50–100 XP ou, com 5% de chance, a unidade secreta).
             Recorde atual: <strong>{profile.stats.endlessBest || '—'}</strong>
             {profile.stats.endlessBestMap ? ` (${MAPS[profile.stats.endlessBestMap].name})` : ''}.
           </p>

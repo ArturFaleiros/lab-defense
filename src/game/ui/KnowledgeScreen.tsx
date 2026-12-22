@@ -37,7 +37,7 @@ export function KnowledgeScreen({ initial }: { initial?: Tab }) {
         <div>
           <div className="gd-kicker">Base técnica</div>
           <h1 className="gd-h1">Informações técnicas</h1>
-          <p className="gd-text">Conteúdo de apoio ligado ao EMLab. Fenômenos reais e adaptações lúdicas são indicados separadamente.</p>
+          <p className="gd-text">Conteúdo de apoio do Lab Defense. Fenômenos reais e adaptações lúdicas são indicados separadamente.</p>
         </div>
         <Segmented<Tab>
           value={tab}

@@ -793,4 +793,4 @@ export const TRANSISTOR_UNITS: UnitId[] = ['transistor', 'mosfet', 'igbt', 'ampo
 export const TIMER_UNITS: UnitId[] = ['ci555', 'oscilador', 'cristal'];
 
 /** Unidades cujo dano contínuo é térmico/ionizante (sofrem o Efeito Joule). */
-export const THERMAL_UNITS: UnitId[] = ['resistor', 'plasma'];
+export const THERMAL_UNITS: UnitId[] = ['resistor', 'plasma', 'forno'];

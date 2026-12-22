@@ -3,6 +3,7 @@ import { MODIFIERS } from '../data/difficulty';
 import { DAMAGE_LABEL, UNITS } from '../data/units';
 import type { EnemyInst, Fx, GameEngine, UnitInst } from '../engine/GameEngine';
 import { rng } from '../engine/geometry';
+import { computeStats } from '../engine/stats';
 import type { UnitId, Vec } from '../types';
 import { drawEnemy, drawUnit } from './sprites';
 
@@ -576,7 +577,7 @@ export class Renderer {
     ctx.beginPath();
     ctx.arc(0, 0, 29, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
     ctx.stroke();
-    // logotipo do EMLab: onda sobre o núcleo
+    // logotipo do Lab Defense: onda sobre o núcleo
     ctx.strokeStyle = '#3d9bff';
     ctx.lineWidth = 2.4;
     ctx.lineCap = 'round';
@@ -775,7 +776,10 @@ export class Renderer {
     const g = ui.ghost!;
     const col = ui.ghostOk ? '61,155,255' : '255,95,95';
     const auraOnly = AURA_ONLY.has(def.behavior);
-    const r = auraOnly ? def.base.aura : def.base.range;
+    // prévia com a evolução e a característica da conta, como a unidade nascerá
+    const own = eng.entryFor(id);
+    const stats = own ? computeStats(own, 0, 0) : def.base;
+    const r = auraOnly ? stats.aura : stats.range;
     ctx.fillStyle = `rgba(${col},0.08)`;
     ctx.strokeStyle = `rgba(${col},0.7)`;
     ctx.lineWidth = 1.4;
@@ -786,8 +790,7 @@ export class Renderer {
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.globalAlpha = 0.7;
-    const entry = eng.entryFor(id);
-    drawUnit(ctx, id, g.x, g.y, { tier: entry?.tier ?? 0, level: 0, fire: 0, aim: 0, charge: 0, stunned: false, t: eng.time });
+    drawUnit(ctx, id, g.x, g.y, { tier: own?.tier ?? 0, level: 0, fire: 0, aim: 0, charge: 0, stunned: false, t: eng.time });
     ctx.globalAlpha = 1;
     if (!ui.ghostOk) {
       ctx.font = '600 12px Inter, sans-serif';
