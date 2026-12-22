@@ -12,6 +12,7 @@ import './styles/layout.css';
 import './styles/game.css';
 import './styles/overdrive.css';
 import './styles/ranking.css';
+import './styles/lab.css';
 import { GameShell } from './game/ui/GameShell';
 
 /** Lab Defense: ponto de entrada do tower defense. */

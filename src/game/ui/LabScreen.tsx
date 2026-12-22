@@ -28,7 +28,6 @@ import { UnitManager } from './UnitManager';
 import { statRows, UnitPanel } from './UnitPanel';
 import { useBoard } from './useBoard';
 import { Button, Segmented } from '../../components/ui';
-import '../../styles/lab.css';
 
 type Tab = 'cenario' | 'unidades' | 'inimigos' | 'gerenciar';
 
