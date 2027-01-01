@@ -1,3 +1,4 @@
+import { TREES } from '../data/ancestry';
 import { useState } from 'react';
 import { ArrowRight, Award, Brain, CheckCircle2, Home, Map as MapIcon, RotateCcw, Sparkles, Trophy, XCircle } from 'lucide-react';
 import { ACHIEVEMENTS } from '../data/achievements';
@@ -125,6 +126,16 @@ export function ResultScreen() {
               </div>
             )}
           </div>
+          {!!report.harvest?.length && (
+            <p className="gd-note">
+              Pontos de Colheita recebidos:{' '}
+              {report.harvest.map((t, i) => (
+                <span key={i} className="gd-harvest" style={{ '--c': TREES[t].color } as React.CSSProperties}>
+                  +1 {TREES[t].point}
+                </span>
+              ))}
+            </p>
+          )}
           {!endless && report.won && (
             <ul className="gd-objs">
               <li className="is-done">

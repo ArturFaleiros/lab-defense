@@ -1,0 +1,66 @@
+/* Patch 1.5: power-ups, ancestralidade e Reverse Defense */
+.gd-dot { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+.gd-harvest { display: inline-block; margin: 2px 6px 2px 0; padding: 1px 8px; border: 1px solid var(--c); border-radius: 99px; color: var(--c); }
+
+.gd-pu { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 0.5rem; padding: 0.75rem; overflow: auto; background: rgba(4, 8, 18, 0.88); text-align: center; }
+.gd-pu h2 { margin: 0; }
+.gd-pu__cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
+.gd-pu__card { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; width: 200px; padding: 0.9rem; border: 2px solid var(--rar); border-radius: 12px; background: var(--panel); color: inherit; font: inherit; font-size: 0.85rem; cursor: pointer; box-shadow: 0 0 14px color-mix(in srgb, var(--rar) 45%, transparent); }
+.gd-pu__card:hover, .gd-pu__card:focus-visible { transform: translateY(-4px); box-shadow: 0 0 24px var(--rar); }
+.gd-pu__card svg, .gd-pu__rar { color: var(--rar); }
+.gd-pu__rar { text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; font-size: 0.75rem; }
+
+.gd-anc__points { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; }
+.gd-anc__pt { display: flex; align-items: baseline; gap: 0.4rem; padding: 0.4rem 0.8rem; border: 1px solid var(--c); border-radius: 99px; background: transparent; color: var(--c); font: inherit; cursor: pointer; }
+.gd-anc__pt.is-on { background: color-mix(in srgb, var(--c) 20%, transparent); box-shadow: 0 0 10px var(--c); }
+.gd-anc__pt strong { font-size: 1.15rem; }
+.gd-anc__body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 0.75rem; align-items: start; }
+@media (max-width: 860px) { .gd-anc__body { grid-template-columns: 1fr; } }
+.gd-anc__tree { border: 1px solid color-mix(in srgb, var(--tree) 45%, transparent); border-radius: 12px; background: #050913; overflow: hidden; }
+.gd-anc__tools { display: flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.6rem; }
+.gd-anc__tools span { margin-right: auto; color: var(--tree); }
+.gd-anc__tools button { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--tree); border-radius: 8px; background: transparent; color: var(--tree); cursor: pointer; }
+.gd-anc__tree > svg { display: block; width: 100%; height: min(70vh, 640px); touch-action: none; cursor: grab; user-select: none; }
+.gd-anc__trunk { fill: var(--tree); opacity: 0.25; }
+.gd-anc__edge { fill: none; stroke: #33405c; stroke-width: 3; }
+.gd-anc__edge.is-lit { stroke: var(--tree); filter: drop-shadow(0 0 4px var(--tree)); stroke-dasharray: 10 5; animation: gd-flow 1.2s linear infinite; }
+.gd-anc__branch { fill: var(--tree); font-size: 15px; }
+.gd-anc__node { cursor: pointer; }
+.gd-anc__node circle { fill: #0c1222; stroke: #4a5878; stroke-width: 2; }
+.gd-anc__node text { fill: #8c9ab8; font-size: 12px; pointer-events: none; }
+.gd-anc__node.is-open circle { stroke: var(--tree); animation: gd-pulse 1.6s ease-in-out infinite; }
+.gd-anc__node.is-open text { fill: var(--tree); }
+.gd-anc__node.is-done circle { fill: var(--tree); stroke: #fff; filter: drop-shadow(0 0 7px var(--tree)); }
+.gd-anc__node.is-done text { fill: #050913; font-size: 18px; font-weight: 700; }
+.gd-anc__node.is-sel circle { stroke: #fff; stroke-width: 4; }
+.gd-anc__node.is-fresh circle { animation: gd-pop 0.8s ease-out; transform-box: fill-box; transform-origin: center; }
+.gd-anc__panel { position: sticky; top: 0.5rem; }
+.gd-anc__dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.75rem; }
+.gd-anc__dl dt { color: var(--tree); }
+.gd-anc__dl dd { margin: 0; }
+@keyframes gd-flow { to { stroke-dashoffset: -15; } }
+@keyframes gd-pulse { 50% { stroke-width: 5; } }
+@keyframes gd-pop { 40% { transform: scale(1.45); } }
+
+.gd-rv__stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem; margin-bottom: 0.75rem; }
+.gd-rv__stage { display: flex; flex-direction: column; gap: 0.35rem; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.gd-rv__stage.is-sel { border-color: var(--accent); }
+.gd-rv__diffs, .gd-rv__roster { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem; }
+.gd-rv__diffs button { padding: 0.45rem 0.8rem; border: 1px solid var(--c); border-radius: 8px; background: transparent; color: var(--c); font: inherit; cursor: pointer; }
+.gd-rv__diffs button.is-on { background: color-mix(in srgb, var(--c) 22%, transparent); }
+.gd-rv__roster span { display: flex; flex-direction: column; align-items: center; }
+.gd-rv__mods { margin: 0 0 0.75rem; padding-left: 1.1rem; font-size: 0.9rem; }
+.gd-rv { display: flex; flex-direction: column; gap: 0.4rem; width: 100%; height: 100%; min-height: 0; padding: 0.4rem; overflow: auto; }
+.gd-rv__hud { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; font-size: 0.9rem; }
+.gd-rv__hud button { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.3rem 0.6rem; border: 1px solid var(--accent-line); border-radius: 8px; background: var(--panel); color: inherit; font: inherit; cursor: pointer; }
+.gd-rv__hud button.is-on { background: var(--accent-soft); color: var(--accent); }
+.gd-rv__core { display: inline-flex; align-items: center; gap: 0.4rem; min-width: 220px; }
+.gd-rv__arena { position: relative; flex: 1 1 auto; min-height: 220px; display: flex; align-items: center; justify-content: center; }
+.gd-rv__arena canvas { position: absolute; width: 100%; height: 100%; object-fit: contain; }
+.gd-rv__end { position: relative; z-index: 20; padding: 1rem 1.5rem; border: 1px solid var(--accent); border-radius: 12px; background: rgba(4, 8, 18, 0.9); text-align: center; animation: gd-rise 0.4s 0.9s both; }
+@keyframes gd-rise { from { opacity: 0; transform: translateY(12px); } }
+.gd-rv__bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+.gd-rv__bar button { display: flex; flex-direction: column; align-items: center; min-width: 130px; padding: 0.4rem 0.6rem; border: 1px solid var(--accent-line); border-radius: 10px; background: var(--panel); color: inherit; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.gd-rv__bar button:disabled { opacity: 0.45; cursor: default; }
+.gd-rv__legend { margin: 0; font-size: 0.75rem; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .gd-anc__edge.is-lit, .gd-anc__node circle { animation: none !important; } }

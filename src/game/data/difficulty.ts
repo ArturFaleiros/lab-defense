@@ -686,7 +686,7 @@ export function buildWaves(stage: StageDef, diff: Difficulty): WaveDef[] {
     // o chefe próprio da fase (dois chefes de vida máxima na mesma onda tornariam a onda
     // inalcançável) e entra depois das escoltas, para que a aniquilação aos 25% seja o
     // clímax da fase.
-    if (diff === 'impossivel' && j === n - 1) {
+    if (diff === 'impossivel' && j === n - 1 && !stage.tech) {
       groups = groups.filter((g) => !ENEMIES[g.enemy].boss);
       groups.push({ enemy: IMPOSSIBLE_FINAL_BOSS, count: 1, gap: 1, at: 16, path: null, hp: 1 });
     }

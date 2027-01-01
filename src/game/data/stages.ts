@@ -1,4 +1,6 @@
-import type { Difficulty, EnemyId, MapId, UnitId } from '../types';
+import { unitsForType } from './challenges';
+import { DAMAGE_TYPES } from './damageTypes';
+import type { DamageType, Difficulty, EnemyId, MapId, UnitId } from '../types';
 import type { ModifierId } from './difficulty';
 
 /**
@@ -63,6 +65,11 @@ export interface StageDef {
   modifiers?: Partial<Record<Exclude<Difficulty, 'normal'>, ModifierId[]>>;
   /** áreas onde não é possível posicionar unidades nesta fase */
   blocked?: BlockedZone[];
+  /* ---------- 1.5: desafios técnicos ---------- */
+  /** tipo de dano obrigatório (torna a fase um desafio técnico) */
+  tech?: DamageType;
+  /** multiplica o limite de cópias de cada unidade (tipos com poucas unidades) */
+  limitMul?: number;
 }
 
 export interface BlockedZone {
@@ -125,7 +132,7 @@ export function parseWave(src: string): WaveDef {
   return { groups };
 }
 
-const waves = (...w: string[]) => w.map(parseWave);
+const waves = (...w: readonly string[]) => w.map(parseWave);
 
 export const CHAPTERS = [
   { n: 1, title: 'Fundamentos de Comutação', theme: 'Relés eletromagnéticos: bobina, contatos NA/NF e contato reversível.' },
@@ -1239,6 +1246,69 @@ export const STAGES: StageDef[] = [
     modifiers: { dificil: ['oscilacao_frequencia'], impossivel: ['ressonancia_magnetica', 'sobrecarga_sistemica', 'oscilacao_frequencia'] },
     tips: ['Contra Isolamento, o Relé (comutação) é a principal fonte de dano não magnético.'],
   },
+  // ---------------- 1.5: desafios técnicos por tipo de dano ----------------
+  ...(
+    [
+      {
+        tech: 'magnetico', name: 'Desafio Magnético', map: 'bancada', requires: '1-1', limitMul: 1, startCredits: 1100, hpScale: 1.1,
+        waves: ['curto*10/1', 'surto*12/0.8', 'curto*14/0.7, sobrecarga*2/3@5', 'instabilidade*8/0.9, ruido*3/1.5@4', 'sobrecarga*6/1.4, surto*14/0.5@5', 'isolamento*5/1.4, curto*14/0.6@3'],
+        elites: ['franco', 'fuga'] as EnemyId[],
+        mods: { dificil: ['oscilacao_frequencia'], impossivel: ['ressonancia_magnetica', 'sobrecarga_sistemica', 'oscilacao_frequencia'] },
+        tips: ['Bobina segura grupos; Indutor derruba os alvos resistentes.'],
+      },
+      {
+        tech: 'comutacao', name: 'Desafio Comutação', map: 'placa', requires: '1-1', limitMul: 1, startCredits: 1100, hpScale: 1.1,
+        waves: ['curto*10/1', 'surto*12/0.8', 'curto*14/0.7, sobrecarga*2/3@5', 'ambulante*6/1.2, ruido*3/1.5@4', 'sobrecarga*6/1.4, surto*14/0.5@5', 'instabilidade*8/0.9, curto*14/0.6@3'],
+        elites: ['franco', 'fuga'] as EnemyId[],
+        mods: { dificil: ['instabilidade_tensao'], impossivel: ['sobrecarga_sistemica', 'instabilidade_tensao', 'instabilidade_circuito'] },
+        tips: ['Muitos golpes rápidos: a interrupção do Relé é o controle disponível.'],
+      },
+      {
+        tech: 'descarga', name: 'Desafio Descarga', map: 'malha', requires: '3-1', limitMul: 2, startCredits: 1200, hpScale: 1.1,
+        waves: ['curto*10/1', 'surto*12/0.8', 'curto*14/0.7, sobrecarga*2/3@5', 'instabilidade*8/0.9, ruido*3/1.5@4', 'sobrecarga*6/1.4, surto*14/0.5@5', 'isolamento*5/1.4, curto*14/0.6@3'],
+        elites: ['franco', 'fuga'] as EnemyId[],
+        mods: { dificil: ['interferencia_em'], impossivel: ['interferencia_critica', 'instabilidade_tensao', 'oscilacao_frequencia'] },
+        tips: ['A descarga atinge áreas e desacelera: posicione nas curvas.'],
+      },
+      {
+        tech: 'grampeamento', name: 'Desafio Grampeamento', map: 'malha', requires: '2-3', limitMul: 4, startCredits: 1500, hpScale: 0.8,
+        waves: ['curto*10/1', 'surto*12/0.8', 'curto*12/0.8, sobrecarga*2/3@5', 'surto*16/0.6, ruido*3/1.5@4', 'sobrecarga*5/1.6, surto*14/0.5@5', 'surto*20/0.4, curto*12/0.7@3'],
+        elites: ['fuga', 'ambulante'] as EnemyId[],
+        mods: { dificil: ['instabilidade_tensao'], impossivel: ['instabilidade_tensao', 'oscilacao_frequencia', 'sobrecarga_eletrica'] },
+        tips: ['O grampeamento causa dano dobrado nos surtos. Espalhe os diodos ao longo do percurso.'],
+      },
+      {
+        tech: 'termico', name: 'Desafio Térmico', map: 'bancada', requires: '7-1', limitMul: 3, startCredits: 1200, hpScale: 1.05,
+        waves: ['curto*10/1', 'surto*12/0.8', 'curto*14/0.7, sobrecarga*2/3@5', 'instabilidade*8/0.9, ruido*3/1.5@4', 'sobrecarga*6/1.4, surto*14/0.5@5', 'isolamento*5/1.4, curto*14/0.6@3'],
+        elites: ['franco', 'fuga'] as EnemyId[],
+        mods: { dificil: ['oscilacao_frequencia'], impossivel: ['sobrecarga_sistemica', 'oscilacao_frequencia', 'instabilidade_tensao'] },
+        tips: ['O calor acumula em estágios e ignora a blindagem.'],
+      },
+    ] as const
+  ).map(
+    (c): StageDef => ({
+      id: `T-${c.tech}`,
+      mode: 'challenge',
+      chapter: 0,
+      name: c.name,
+      concept: `Desafio técnico: somente dano ${DAMAGE_TYPES[c.tech].name.toLowerCase()}, sem unidades de farm`,
+      briefing: `Apenas unidades do tipo ${DAMAGE_TYPES[c.tech].name}; unidades de farm são proibidas. Eliminações pagam +200% de créditos.${c.limitMul > 1 ? ` Limite por unidade ×${c.limitMul}.` : ''}`,
+      map: c.map,
+      startCredits: c.startCredits,
+      lives: 20,
+      hpScale: c.hpScale,
+      waves: waves(...c.waves),
+      objectives: [{ kind: 'maxLeaks', n: 3 }, { kind: 'noSell' }],
+      reward: { ec: 120, xp: 150 },
+      requires: c.requires,
+      allowed: unitsForType(c.tech),
+      tech: c.tech,
+      limitMul: c.limitMul,
+      elites: [...c.elites],
+      modifiers: { dificil: [...c.mods.dificil], impossivel: [...c.mods.impossivel] },
+      tips: [...c.tips],
+    }),
+  ),
 ];
 
 // Variante (1ª/2ª/3ª fase do cenário) das fases originais: ordem das fases no mesmo mapa.

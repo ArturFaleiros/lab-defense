@@ -17,8 +17,11 @@ import {
   damageTypesOf,
 } from '../data/units';
 import { isCapsuleMilestone, rollCapsule, type CapsuleRoll } from '../progress/capsules';
+import { challengeBlock, TECH_KILL_MONEY } from '../data/challenges';
 import { enemyHpMul, killReward, stackResist, type TypeResist } from '../data/balance';
 import { DAMAGE_TYPES } from '../data/damageTypes';
+import type { StatBonus } from '../data/bonus';
+import { PowerUpState } from '../data/powerups';
 import type { DamageType, Difficulty, EnemyId, LoadoutEntry, TargetPriority, UnitClass, UnitId } from '../types';
 import { PathGeo, rng } from './geometry';
 import { computeStats, dpsEstimate, needsBranch, placeCost, rlSteadyDps, upgradeCost } from './stats';
@@ -231,6 +234,9 @@ export interface EnemyInst {
   heatT: number;
   heatTick: number;
   heatSrc: number;
+  /** 1.5: multiplicador da duração do calor / da ionização (vem de quem aplicou) */
+  heatDur: number;
+  ionDur: number;
   lastHit: number;
   /** oscilador: ressonância acumulada */
   res: number;
@@ -397,6 +403,8 @@ export interface MatchConfig {
   progressiveResist?: boolean;
   /** gerador aleatório (cápsulas, modificadores); padrão: semente fixa por partida */
   rand?: () => number;
+  /** 1.5: sorteio dos power-ups (ausente = sem power-ups, como nas partidas anteriores à 1.5) */
+  powerUpRand?: () => number;
 }
 
 export interface CommandResult {
@@ -545,6 +553,8 @@ export class GameEngine extends Store<number> implements Tickable {
   autoSkipLocked = true;
   private autoT = 0;
 
+  readonly powerUps: PowerUpState;
+  private powerBonus: StatBonus = {};
   private queue: SpawnEntry[] = [];
   private waveTime = 0;
   private paidThrough = -1;
@@ -575,6 +585,7 @@ export class GameEngine extends Store<number> implements Tickable {
           ]
         : [],
     );
+    this.powerUps = new PowerUpState(config.powerUpRand ?? null);
     this.credits = config.stage.startCredits;
     this.lives = config.stage.lives;
     this.maxLives = config.stage.lives;
@@ -637,7 +648,7 @@ export class GameEngine extends Store<number> implements Tickable {
 
   /** a próxima onda pode ser chamada agora? */
   get canCallWave(): boolean {
-    if (this.isOver) return false;
+    if (this.isOver || this.powerUps.offer) return false;
     if (this.wave + 1 >= this.totalWaves) return false;
     return this.phase === 'prep' || this.queue.length === 0;
   }
@@ -669,6 +680,8 @@ export class GameEngine extends Store<number> implements Tickable {
 
   /** Avança a simulação um passo de `dt` segundos de jogo (público para testes). */
   update(dt: number): void {
+    // 1.5: escolha de power-up pendente pausa a simulação (o replay para no mesmo passo)
+    if (this.powerUps.offer) return;
     this.steps++;
     this.time += dt;
     this.stats.time = this.time;
@@ -890,6 +903,25 @@ export class GameEngine extends Store<number> implements Tickable {
   /* Comandos do jogador                                                 */
   /* ------------------------------------------------------------------ */
 
+  /** 1.5: escolhe uma das cartas oferecidas e recalcula na hora todas as unidades posicionadas. */
+  choosePowerUp(index: number): CommandResult {
+    if (this.isOver || !this.powerUps.choose(index)) return { ok: false, reason: 'Nenhuma carta disponível' };
+    this.powerBonus = this.powerUps.bonus();
+    for (const u of this.units) u.stats = this.statsFor(u.entry, u.level, u.branch);
+    this.sfx('upgrade');
+    this.bump();
+    return { ok: true };
+  }
+
+  /** Atributos efetivos nesta partida (ancestralidade + power-ups já escolhidos). */
+  statsFor(entry: LoadoutEntry, level: number, branch: number): UnitStats {
+    return computeStats(entry, level, branch, this.powerBonus);
+  }
+
+  get powerUpBonus(): StatBonus {
+    return this.powerBonus;
+  }
+
   entryFor(id: UnitId): LoadoutEntry | undefined {
     return this.config.loadout.find((l) => l.id === id);
   }
@@ -907,8 +939,13 @@ export class GameEngine extends Store<number> implements Tickable {
   }
 
   /** Máximo de cópias posicionadas (o Laboratório Especial amplia). */
+  /** limite de cópias nesta partida (1.5: os desafios técnicos multiplicam o limite) */
+  limitOf(id: UnitId): number {
+    return this.limitFor(UNITS[id]);
+  }
+
   protected limitFor(def: UnitDef): number {
-    return def.limit;
+    return def.limit * (this.config.stage.limitMul ?? 1);
   }
 
   canPlace(id: UnitId, x: number, y: number): CommandResult {
@@ -916,6 +953,9 @@ export class GameEngine extends Store<number> implements Tickable {
     if (!entry) return { ok: false, reason: 'Unidade fora da equipe' };
     if (this.isOver) return { ok: false, reason: 'Partida encerrada' };
     const def = UNITS[id];
+    // 1.5: segunda validação dos desafios técnicos, durante a partida
+    const barred = challengeBlock(this.config.stage, id);
+    if (barred) return { ok: false, reason: barred };
     const limit = this.limitFor(def);
     if (this.countOf(id) >= limit) return { ok: false, reason: `Limite de ${limit} por partida` };
     if (this.credits < placeCost(entry)) return { ok: false, reason: 'Créditos insuficientes' };
@@ -944,7 +984,7 @@ export class GameEngine extends Store<number> implements Tickable {
     const cost = placeCost(entry);
     this.credits -= cost;
     this.stats.spent += cost;
-    const stats = computeStats(entry, 0, -1);
+    const stats = this.statsFor(entry, 0, -1);
     const u: UnitInst = {
       uid: this.uidSeq++,
       def,
@@ -1032,7 +1072,7 @@ export class GameEngine extends Store<number> implements Tickable {
     u.spent += cost;
     if (needsBranch(u.def, u.level)) u.branch = branch!;
     u.level++;
-    u.stats = computeStats(u.entry, u.level, u.branch);
+    u.stats = this.statsFor(u.entry, u.level, u.branch);
     if (u.def.behavior === 'timer') u.timerT = Math.min(u.timerT, u.stats.interval - 0.01);
     this.stats.upgrades++;
     this.addFx({ kind: 'upgrade', x: u.x, y: u.y, r: 30, dur: 0.7, color: u.def.color });
@@ -1208,7 +1248,7 @@ export class GameEngine extends Store<number> implements Tickable {
         // carga rápida: completa a carga atual e descarrega tudo (cargas armazenadas + atual)
         const energy = u.stored + 1;
         const range = this.rangeOf(u);
-        const dmg = 1.6 * u.stats.damage * energy * this.dmgMul(u);
+        const dmg = 1.6 * u.stats.damage * energy * this.dmgMul(u) * u.stats.abilityPower;
         for (const e of this.enemies) {
           if (e.alive && (e.x - u.x) ** 2 + (e.y - u.y) ** 2 <= (range + e.def.radius) ** 2) {
             this.hit(e, dmg, 'descarga', u);
@@ -1240,11 +1280,12 @@ export class GameEngine extends Store<number> implements Tickable {
         const [first] = this.pick(u, this.rangeOf(u), 1);
         if (!first) return { ok: false, reason: 'Nenhum alvo no alcance' };
         // 1.2: multiplicador da habilidade 2× → 5×
-        this.chainFrom(u, first, 12, 5 * u.stats.damage * this.dmgMul(u), u.stats.chainDecay, 0.8);
+        this.chainFrom(u, first, 12, 5 * u.stats.damage * this.dmgMul(u) * u.stats.abilityPower, u.stats.chainDecay, 0.8);
         break;
       }
       case 'quench': {
         const e0 = u.stats.burst * u.stats.damage * u.ramp * u.ramp * this.dmgMul(u);
+        // (`burst` já inclui o bônus de dano de habilidade)
         for (const e of this.enemies) {
           if (e.alive && (e.x - u.x) ** 2 + (e.y - u.y) ** 2 <= (170 + e.def.radius) ** 2) this.hit(e, e0, 'magnetico', u);
         }
@@ -1280,7 +1321,7 @@ export class GameEngine extends Store<number> implements Tickable {
         u.stacks = u.stats.gain;
         u.cd = 0;
         // ao terminar a malha aberta, 2 s de recuperação (slew rate)
-        u.recoverUntil = t + ab.duration + 2;
+        u.recoverUntil = t + ab.duration * u.stats.abilityDur + 2;
         this.addFx({ kind: 'ring', x: u.x, y: u.y, r: u.stats.aura, dur: 0.7, color: u.def.color });
         break;
       case 'plasmaStorm': {
@@ -1298,7 +1339,7 @@ export class GameEngine extends Store<number> implements Tickable {
       }
     }
     u.abilityCd = ab.cooldown;
-    u.abilityUntil = t + ab.duration;
+    u.abilityUntil = t + ab.duration * u.stats.abilityDur;
     this.stats.abilities++;
     this.sfx('ability');
     this.bump();
@@ -1321,6 +1362,7 @@ export class GameEngine extends Store<number> implements Tickable {
       this.paidThrough = this.wave;
       this.payWaveIncome();
       this.checkCapsule(this.wave + 1);
+      this.powerUps.waveCleared(this.wave + 1);
       this.toast(`Onda antecipada: +${bonus + early} créditos`, 'ok');
     }
     this.wave++;
@@ -1399,7 +1441,8 @@ export class GameEngine extends Store<number> implements Tickable {
       uid: this.uidSeq++,
       def,
       // 1.4.1: recompensa por eliminação −25%
-      reward: killReward(def.reward * rewardMul),
+      // 1.5: desafios técnicos pagam o triplo (aplicado uma única vez, aqui)
+      reward: killReward(def.reward * rewardMul) * (this.config.stage.tech ? TECH_KILL_MONEY : 1),
       hp,
       maxHp: hp,
       shield: 0,
@@ -1435,6 +1478,8 @@ export class GameEngine extends Store<number> implements Tickable {
       heatT: 0,
       heatTick: 0,
       heatSrc: -1,
+      heatDur: 1,
+      ionDur: 1,
       lastHit: this.time,
       res: 0,
       resBy: -1,
@@ -1653,7 +1698,7 @@ export class GameEngine extends Store<number> implements Tickable {
           this.hit(e, e.heatCoef * e.heat * e.heat * HEAT_TICK * this.thermalMul(), 'termico', src, true);
         }
         e.heatT += dt;
-        if (e.heatT >= HEAT_DECAY) {
+        if (e.heatT >= HEAT_DECAY * e.heatDur) {
           e.heatT = 0;
           e.heat = Math.max(0, e.heat - 1);
         }
@@ -1668,7 +1713,7 @@ export class GameEngine extends Store<number> implements Tickable {
           this.hit(e, e.ionCoef * e.ion * e.ion * ION_TICK * this.thermalMul(), 'descarga', src, true);
         }
         e.ionT += dt;
-        if (e.ionT >= ION_DECAY) {
+        if (e.ionT >= ION_DECAY * e.ionDur) {
           e.ionT = 0;
           e.ion = Math.max(0, e.ion - 1);
         }
@@ -1910,6 +1955,7 @@ export class GameEngine extends Store<number> implements Tickable {
       const x = Math.min(MAP_W - 90, Math.max(90, this.map.core.x));
       this.addFx({ kind: 'text', x, y: this.map.core.y - 46, r: 0, dur: 1.2, color: '#39d08a', text: `Onda concluída +${bonus}` });
       this.checkCapsule(this.wave + 1);
+      if (this.wave + 1 < this.totalWaves) this.powerUps.waveCleared(this.wave + 1);
     }
     if (this.wave + 1 >= this.totalWaves) {
       this.finish(true);
@@ -2151,6 +2197,24 @@ export class GameEngine extends Store<number> implements Tickable {
    * A lista de fontes é só descritiva (serve para explicar de onde vem o multiplicador);
    * ela nunca participa da conta.
    */
+  /** 1.5: dano por fonte permanente/temporária, na ordem em que são aplicadas. */
+  damageLayers(u: UnitInst): { label: string; mul: number; damage: number }[] {
+    const ancestry = u.entry.ancestry ?? [];
+    const at = (list: NonNullable<LoadoutEntry['ancestry']>, power?: StatBonus) => computeStats({ ...u.entry, ancestry: list }, u.level, u.branch, power).damage;
+    const general = ancestry.filter((a) => a.tree === 'geral');
+    const steps = [
+      { label: 'Ancestralidade geral', damage: at(general) },
+      { label: 'Ancestralidade específica', damage: at(ancestry) },
+      { label: 'Power-ups da partida', damage: at(ancestry, this.powerBonus) },
+    ];
+    let prev = at([]);
+    return steps.map((s) => {
+      const mul = prev > 0 ? s.damage / prev : 1;
+      prev = s.damage;
+      return { ...s, mul };
+    });
+  }
+
   breakdown(u: UnitInst): StatBreakdown {
     const def = u.def;
     const base = def.base;
@@ -2544,7 +2608,7 @@ export class GameEngine extends Store<number> implements Tickable {
       u.stormLeft--;
       u.stormAt = t + PLASMA_STORM_GAP;
       const [first] = this.pick(u, this.rangeOf(u), 1);
-      if (first) this.plasmaDischarge(u, first, 2.5, u.stats.chains * 2);
+      if (first) this.plasmaDischarge(u, first, 2.5 * u.stats.abilityPower, u.stats.chains * 2);
       return;
     }
     u.cd -= dt * sp;
@@ -2612,6 +2676,7 @@ export class GameEngine extends Store<number> implements Tickable {
     if (coef >= e.ionCoef) {
       e.ionCoef = coef;
       e.ionSrc = src;
+      e.ionDur = this.unit(src)?.stats.dotDur ?? e.ionDur;
     }
   }
 
@@ -2892,6 +2957,7 @@ export class GameEngine extends Store<number> implements Tickable {
     if (coef >= e.heatCoef) {
       e.heatCoef = coef;
       e.heatSrc = src;
+      e.heatDur = this.unit(src)?.stats.dotDur ?? e.heatDur;
     }
   }
 
@@ -3171,7 +3237,7 @@ export class GameEngine extends Store<number> implements Tickable {
     if (u?.entry.trait === 'precisao' && (e.def.boss || e.armor > 0)) m *= 1.25;
     if (u && e.def.weakTo?.[u.def.id]) m *= e.def.weakTo[u.def.id]!;
     if (e.def.behavior.cycleImmune) {
-      if (type === 'grampeamento') e.clampUntil = this.time + 2;
+      if (type === 'grampeamento') e.clampUntil = this.time + 2 * (u?.stats.clamp ?? 1);
       else if (this.immuneType(e) === type) m *= 0.15;
     }
 
@@ -3200,7 +3266,7 @@ export class GameEngine extends Store<number> implements Tickable {
     // Semicondutor Reverso: bloqueia, até um grampeamento colocá-lo em condução direta
     if (bh.reverse) {
       if (type === 'grampeamento' && now >= e.forwardUntil) {
-        e.forwardUntil = now + bh.reverse.dur;
+        e.forwardUntil = now + bh.reverse.dur * (u?.stats.clamp ?? 1);
         this.addFx({ kind: 'text', x: e.x, y: e.y - e.def.radius - 8, r: 0, dur: 1, color: '#8bb4ff', text: 'condução direta' });
       }
       if (now < e.forwardUntil) m *= 1 + bh.reverse.bonus;

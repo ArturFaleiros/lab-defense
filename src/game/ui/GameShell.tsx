@@ -1,5 +1,5 @@
 import { useEffect, lazy, Suspense } from 'react';
-import { ArrowLeft, Award, BookOpen, Boxes, Gamepad2, Home, Map as MapIcon, Settings, Swords, Trophy } from 'lucide-react';
+import { ArrowLeft, Award, BookOpen, Boxes, Gamepad2, GitBranch, Home, Map as MapIcon, Settings, Swords, Trophy } from 'lucide-react';
 import { GameLogo } from './GameLogo';
 import { AccessCodeNotice, NickScreen } from './NickScreen';
 import { levelInfo } from '../progress/profile';
@@ -8,6 +8,8 @@ import { fmt, Meter } from './common';
 import { MenuScreen } from './MenuScreen';
 import { CampaignScreen } from './CampaignScreen';
 import { ModesScreen } from './ModesScreen';
+import { AncestryScreen } from './AncestryScreen';
+import { ReverseScreen } from './ReverseScreen';
 import { LoadoutScreen } from './LoadoutScreen';
 import { MatchScreen } from './MatchScreen';
 import { ResultScreen } from './ResultScreen';
@@ -22,6 +24,7 @@ const NAV: { id: Screen['id']; label: string; icon: React.ReactNode }[] = [
   { id: 'campaign', label: 'Campanha', icon: <MapIcon /> },
   { id: 'modes', label: 'Modos', icon: <Swords /> },
   { id: 'units', label: 'Unidades', icon: <Boxes /> },
+  { id: 'ancestry', label: 'Ancestralidade', icon: <GitBranch /> },
   { id: 'achievements', label: 'Conquistas', icon: <Award /> },
   { id: 'ranking', label: 'Ranking', icon: <Trophy /> },
   { id: 'knowledge', label: 'Base técnica', icon: <BookOpen /> },
@@ -37,7 +40,7 @@ export function GameShell({ onBack, backLabel, brand = 'Lab Defense' }: { onBack
   const lv = levelInfo(s.profile.xp);
   const inMatch = s.screen.id === 'match';
   // partida e laboratório usam a tela inteira, sem o cabeçalho de navegação
-  const board = inMatch || s.screen.id === 'lab';
+  const board = inMatch || s.screen.id === 'lab' || (s.screen.id === 'reverse' && !!s.invasion);
 
   // Ao sair da aba do jogo, a partida em andamento é pausada (o estado é preservado)
   useEffect(() => {
@@ -127,6 +130,8 @@ export function GameShell({ onBack, backLabel, brand = 'Lab Defense' }: { onBack
         {s.screen.id === 'menu' && <MenuScreen />}
         {s.screen.id === 'campaign' && <CampaignScreen />}
         {s.screen.id === 'modes' && <ModesScreen />}
+        {s.screen.id === 'ancestry' && <AncestryScreen />}
+        {s.screen.id === 'reverse' && <ReverseScreen />}
         {s.screen.id === 'lab' && (
           <Suspense fallback={<p className="gd-muted">Abrindo o laboratório…</p>}>
             <LabScreen />

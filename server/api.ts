@@ -4,12 +4,14 @@
  * servidor decide, usando as mesmas funções puras do jogo.
  */
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { NODE_BY_ID, nodeBlock, unlockNode, type TreeId } from '../src/game/data/ancestry';
 import { DIFFICULTIES } from '../src/game/data/difficulty';
+import { challengeBlock } from '../src/game/data/challenges';
 import { QUIZZES } from '../src/game/data/knowledge';
 import { STAGE_BY_ID, type StageDef } from '../src/game/data/stages';
 import { TRAITS } from '../src/game/data/traits';
 import { UNITS } from '../src/game/data/units';
-import { MAX_SIM_STEPS, matchRng, replayMatch, validateLog, type LogEntry } from '../src/game/engine/replay';
+import { MAX_SIM_STEPS, matchRng, powerUpRng, replayMatch, replayOn, validateLog, type LogEntry } from '../src/game/engine/replay';
 import { buildConfig, endlessStage, isEndless } from '../src/game/engine/setup';
 import { CAPSULE_TABLE, type CapsuleRoll } from '../src/game/progress/capsules';
 import {
@@ -20,6 +22,9 @@ import {
   evolve,
   fixLoadout,
   grantCapsule,
+  grantHarvest,
+  applyReverse,
+  isReverseUnlocked,
   isDifficultyUnlocked,
   isStageUnlocked,
   loadoutEntries,
@@ -32,6 +37,8 @@ import {
   type RewardReport,
 } from '../src/game/progress/profile';
 import type { Difficulty, LoadoutEntry, MapId, TraitId, UnitId } from '../src/game/types';
+import { REVERSE_BY_ID } from '../src/game/data/reverse';
+import { ReverseEngine } from '../src/game/engine/ReverseEngine';
 import { getDb, type Queryer } from './db';
 import { HttpError, assertSameOrigin, clientIp, errorResponse, json, readCookie, readJson, sessionCookie, validateNick } from './http';
 import { loadRanking, parseRankingQuery } from './ranking';
@@ -332,6 +339,15 @@ async function profileRoute(req: Request, ip: string | null): Promise<Response> 
         Object.assign(extra, { correct, ec: r.ec, achievements: r.achievements });
         break;
       }
+      case 'ancestry_unlock': {
+        const node = typeof body.node === 'string' ? body.node : '';
+        if (!NODE_BY_ID[node]) throw new HttpError(400, 'ancestry', 'Melhoria inexistente.');
+        const ancestry = unlockNode(profile.ancestry, node);
+        if (!ancestry) throw new HttpError(409, 'ancestry', nodeBlock(profile.ancestry, node) ?? 'Não foi possível desbloquear.');
+        next = { ...profile, ancestry };
+        await audit(q, 'ancestry_unlock', ip, player.id, { node });
+        break;
+      }
       default:
         throw new HttpError(400, 'action', 'Ação desconhecida.');
     }
@@ -347,7 +363,8 @@ interface MatchRow {
   stage_id: string;
   difficulty: Difficulty | null;
   seed: string;
-  loadout: { entries: LoadoutEntry[]; autoStart: boolean; showDamage: boolean };
+  /** `powerUps`: partidas abertas a partir da 1.5 (as anteriores são re-simuladas sem cartas) */
+  loadout: { entries: LoadoutEntry[]; autoStart: boolean; showDamage: boolean; powerUps?: boolean };
   status: string;
   elapsed: number;
 }
@@ -375,12 +392,30 @@ async function matchRoute(req: Request, ip: string | null): Promise<Response> {
   throw new HttpError(400, 'action', 'Ação desconhecida.');
 }
 
+async function insertMatch(q: Queryer, playerId: string, stageId: string, difficulty: Difficulty | null, loadout: MatchRow['loadout'], ip: string | null): Promise<Response> {
+  await q.query("update labdefense.matches set status = 'expired', finished_at = now() where player_id = $1 and status = 'open'", [playerId]);
+  const seed = randomInt(1, 2 ** 32 - 1);
+  const { rows } = await q.query<{ id: string }>(
+    'insert into labdefense.matches (player_id, stage_id, difficulty, seed, loadout, ip) values ($1, $2, $3, $4, $5, $6) returning id',
+    [playerId, stageId, difficulty, seed, JSON.stringify(loadout), ip],
+  );
+  return json(200, { matchId: rows[0].id, seed, stageId, difficulty, ...loadout });
+}
+
 async function startMatch(q: Queryer, req: Request, ip: string | null, body: Record<string, unknown>): Promise<Response> {
   await assertIpAllowed(q, ip);
   const player = await requirePlayer(q, req, ip);
   await limit(q, { kind: 'match_start', ip, playerId: player.id, max: 40, seconds: 3600, by: 'player' });
   const { profile } = await loadProfileFor(q, player.id);
   const stageId = typeof body.stageId === 'string' ? body.stageId.slice(0, 40) : '';
+  if (stageId in REVERSE_BY_ID) {
+    const d = body.difficulty ?? 'normal';
+    if (typeof d !== 'string' || !(d in DIFFICULTIES)) throw new HttpError(400, 'difficulty', 'Dificuldade inválida.');
+    if (!isReverseUnlocked(profile, stageId, d as Difficulty)) throw new HttpError(403, 'locked', 'Fase ou dificuldade ainda bloqueada.');
+    // unidades pré-selecionadas pela fase, com a evolução e a ancestralidade do jogador
+    const entries = loadoutEntries(profile, REVERSE_BY_ID[stageId].roster.map((r) => r.unit));
+    return insertMatch(q, player.id, stageId, d as Difficulty, { entries, autoStart: false, showDamage: false, powerUps: true }, ip);
+  }
   const stage = stageFor(stageId, profile);
   const endless = isEndless(stageId);
   let difficulty: Difficulty | null = null;
@@ -392,18 +427,15 @@ async function startMatch(q: Queryer, req: Request, ip: string | null, body: Rec
   }
   if (!Array.isArray(body.units) || body.units.length > 12) throw new HttpError(400, 'units', 'Equipe inválida.');
   const wanted = [...new Set(body.units.map(unitId))];
+  // 1.5: desafios técnicos recusam (não apenas filtram) unidade de farm ou de outro tipo
+  const barred = stage.tech ? wanted.map((u) => challengeBlock(stage, u)).find(Boolean) : null;
+  if (barred) throw new HttpError(400, 'units', barred);
   const allowed = fixLoadout(wanted.filter((u) => profile.units.includes(u) && (!stage.allowed || stage.allowed.includes(u)))).slice(0, 5);
   if (!allowed.length) throw new HttpError(400, 'units', 'Escolha ao menos uma unidade liberada.');
   const entries = loadoutEntries(profile, allowed);
 
-  await q.query("update labdefense.matches set status = 'expired', finished_at = now() where player_id = $1 and status = 'open'", [player.id]);
-  const seed = randomInt(1, 2 ** 32 - 1);
-  const loadout = { entries, autoStart: profile.settings.autoStart, showDamage: profile.settings.showDamage };
-  const { rows } = await q.query<{ id: string }>(
-    'insert into labdefense.matches (player_id, stage_id, difficulty, seed, loadout, ip) values ($1, $2, $3, $4, $5, $6) returning id',
-    [player.id, stageId, difficulty, seed, JSON.stringify(loadout), ip],
-  );
-  return json(200, { matchId: rows[0].id, seed, stageId, difficulty, ...loadout });
+  const loadout = { entries, autoStart: profile.settings.autoStart, showDamage: profile.settings.showDamage, powerUps: true };
+  return insertMatch(q, player.id, stageId, difficulty, loadout, ip);
 }
 
 async function finishMatch(req: Request, ip: string | null, body: Record<string, unknown>, abandon: boolean): Promise<Response> {
@@ -444,8 +476,37 @@ async function finishMatch(req: Request, ip: string | null, body: Record<string,
   if (match.elapsed > 6 * 3600) return reject('expired');
 
   // 2) re-simulação no servidor (fonte da verdade)
+  const reverse = REVERSE_BY_ID[match.stage_id];
+  if (reverse) {
+    const diff = match.difficulty ?? 'normal';
+    const sim = replayOn(
+      new ReverseEngine({ stage: reverse, entries: match.loadout.entries, difficulty: diff, powerUpRand: powerUpRng(Number(match.seed)) }),
+      false,
+      log,
+      abandon ? steps : steps + 3,
+    ).engine;
+    if (!abandon && !sim.isOver) return reject('not_finished', { steps, replaySteps: sim.steps });
+    const won = sim.phase === 'won';
+    return db.tx(async (q) => {
+      const again = await q.query<{ status: string }>('select status from labdefense.matches where id = $1 for update', [matchId]);
+      if (again.rows[0]?.status !== 'open') throw new HttpError(409, 'match_closed', 'Esta partida já foi encerrada.');
+      const { profile: start, rev } = await loadProfileFor(q, player.id, true);
+      const r = applyReverse(start, match.stage_id, diff, won && !abandon);
+      await saveProfileFor(q, player.id, r.profile, rev);
+      const result = { won, waves: sim.wave, time: Math.round(sim.time * 100) / 100, kills: sim.kills, xp: r.xp, ec: r.ec };
+      await q.query('update labdefense.matches set status = $2, finished_at = now(), sim_steps = $3, result = $4 where id = $1', [
+        matchId,
+        abandon ? 'abandoned' : 'verified',
+        sim.steps,
+        JSON.stringify(result),
+      ]);
+      await audit(q, 'match_verified', ip, player.id, { matchId, result });
+      return json(200, { nick: player.nick, profile: r.profile, report: null, summary: null, capsules: [], mismatch: false, reverse: { won, ec: r.ec, xp: r.xp, firstWin: r.firstWin } });
+    });
+  }
   const stage = isEndless(match.stage_id) ? endlessStage(match.stage_id.slice(2) as MapId) : STAGE_BY_ID[match.stage_id];
-  const cfg = buildConfig(stage, match.loadout.entries, match.loadout.showDamage, match.difficulty ?? 'normal', matchRng(Number(match.seed)));
+  const seed = Number(match.seed);
+  const cfg = buildConfig(stage, match.loadout.entries, match.loadout.showDamage, match.difficulty ?? 'normal', matchRng(seed), match.loadout.powerUps ? powerUpRng(seed) : undefined);
   const { engine } = replayMatch(cfg, match.loadout.autoStart, log, abandon ? steps : steps + 3);
   if (!abandon && !engine.isOver) return reject('not_finished', { steps, replaySteps: engine.steps });
 
@@ -501,7 +562,15 @@ async function finishMatch(req: Request, ip: string | null, body: Record<string,
       summary = { stageId: match.stage_id, won, waves, stats: engine.stats, difficulty: engine.config.difficulty ?? null };
       const r = applyMatch(profile, summary);
       profile = r.profile;
-      report = { ...r.report, achievements: [...achievements, ...r.report.achievements], capsuleGrants };
+      let harvest: TreeId[] = [];
+      if (won && match.difficulty) {
+        // gravado junto com o perfil, na mesma transação, antes de a recompensa ser exibida
+        const h = grantHarvest(profile, matchId, stage, match.difficulty, () => randomInt(0, 2 ** 32 - 1) / 2 ** 32);
+        profile = h.profile;
+        harvest = h.gained;
+        if (harvest.length) await audit(q, 'harvest_granted', ip, player.id, { matchId, harvest });
+      }
+      report = { ...r.report, achievements: [...achievements, ...r.report.achievements], capsuleGrants, harvest };
     }
     await saveProfileFor(q, player.id, profile, rev);
     // `time`: tempo de jogo simulado (base do ranking; vem da re-simulação, nunca do navegador)

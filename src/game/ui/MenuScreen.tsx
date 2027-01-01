@@ -1,4 +1,4 @@
-import { Award, BookOpen, Boxes, Infinity as InfinityIcon, Map as MapIcon, Play, ShieldCheck, Swords } from 'lucide-react';
+import { Award, BookOpen, Boxes, Infinity as InfinityIcon, Map as MapIcon, Play, ShieldCheck, Swords, GitBranch } from 'lucide-react';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { CAMPAIGN, STAGE_BY_ID } from '../data/stages';
 import { UNIT_ORDER } from '../data/units';
@@ -74,6 +74,15 @@ export function MenuScreen() {
             </span>
           </div>
         </button>
+        <button type="button" className="gd-tile" onClick={() => session.go({ id: 'ancestry' })}>
+          <GitBranch />
+          <div>
+            <strong>Ancestralidade</strong>
+            <span>
+              {profile.ancestry.unlocked.length}/95 melhorias · {Object.values(profile.ancestry.points).reduce((a, b) => a + b, 0)} pontos
+            </span>
+          </div>
+        </button>
         <button type="button" className="gd-tile" onClick={() => session.go({ id: 'achievements' })}>
           <Award />
           <div>
@@ -87,7 +96,7 @@ export function MenuScreen() {
           <Swords />
           <div>
             <strong>Modos de jogo</strong>
-            <span>Infinito · chefes · desafios técnicos</span>
+            <span>Infinito · chefes · desafios · Reverse Defense</span>
           </div>
         </button>
         <button type="button" className="gd-tile" onClick={() => session.go({ id: 'knowledge' })}>

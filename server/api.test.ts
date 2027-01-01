@@ -2,8 +2,11 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { STAGE_BY_ID } from '../src/game/data/stages';
 import { EXPERT_PRESETS, runBot } from '../src/game/engine/bot';
 import { GameEngine } from '../src/game/engine/GameEngine';
-import { attachRecorder, matchRng } from '../src/game/engine/replay';
+import { attachRecorder, matchRng, powerUpRng } from '../src/game/engine/replay';
 import { buildConfig } from '../src/game/engine/setup';
+import { REVERSE_STAGES } from '../src/game/data/reverse';
+import { runReverseBot } from '../src/game/engine/reverseBot';
+import { ReverseEngine } from '../src/game/engine/ReverseEngine';
 import { handle, type Route } from './api';
 import { setDb } from './db';
 import { pgliteDb } from './pglite';
@@ -41,7 +44,7 @@ async function playMatch(cookie: string, stageId: string, o: { cheat?: boolean; 
   const start = await call('match', { action: 'start', stageId, units: EXPERT_PRESETS[0].order.slice(0, 5) }, { cookie });
   expect(start.status).toBe(200);
   const s = start.data;
-  const eng = new GameEngine(buildConfig(STAGE_BY_ID[stageId], s.entries, s.showDamage, s.difficulty ?? 'normal', matchRng(s.seed)));
+  const eng = new GameEngine(buildConfig(STAGE_BY_ID[stageId], s.entries, s.showDamage, s.difficulty ?? 'normal', matchRng(s.seed), s.powerUps ? powerUpRng(s.seed) : undefined));
   eng.autoStart = s.autoStart;
   const log = attachRecorder(eng);
   if (o.cheat) {
@@ -341,4 +344,49 @@ describe('partidas verificadas pelo servidor', () => {
     // sem nova partida, não dá para tentar de novo
     expect((await call('profile', { action: 'quiz', stageId, choice: 0 }, { cookie })).status).toBe(409);
   }, 60_000);
+});
+
+describe('Patch 1.5 no servidor', () => {
+  const setData = (nick: string, patch: string) =>
+    raw.query(`update labdefense.profiles set data = data || $2::jsonb where player_id = (select id from labdefense.players where nick_key = $1)`, [nick, patch]);
+
+  it('compra de melhoria: consome um ponto, persiste e não repete', async () => {
+    const { cookie } = await newPlayer('Arvore');
+    expect((await call('profile', { action: 'ancestry_unlock', node: 'G01' }, { cookie })).status).toBe(409);
+    await setData('arvore', JSON.stringify({ ancestry: { points: { geral: 2 }, unlocked: [], claimed: [] } }));
+    const ok = await call('profile', { action: 'ancestry_unlock', node: 'G01' }, { cookie });
+    expect(ok.status).toBe(200);
+    expect(ok.data.profile.ancestry).toMatchObject({ unlocked: ['G01'], points: { geral: 1 } });
+    expect((await call('profile', { action: 'ancestry_unlock', node: 'G01' }, { cookie })).status).toBe(409);
+    expect((await call('profile', { action: 'ancestry_unlock', node: 'G05' }, { cookie })).status).toBe(409);
+    const me = await call('me', undefined, { cookie });
+    expect(me.data.profile.ancestry.unlocked).toEqual(['G01']);
+  });
+
+  it('desafio técnico recusa unidade de farm na seleção', async () => {
+    const { cookie } = await newPlayer('Tecnico');
+    await setData('tecnico', JSON.stringify({ stages: { '1-1': { cleared: true, stars: 1, clearedDiff: ['normal'], objectives: [false, false], quizDone: false } } }));
+    const r = await call('match', { action: 'start', stageId: 'T-magnetico', units: ['bobina', 'fonte'] }, { cookie });
+    expect([r.status, r.data.error]).toEqual([400, 'units']);
+    expect((await call('match', { action: 'start', stageId: 'T-magnetico', units: ['bobina'] }, { cookie })).status).toBe(200);
+  });
+
+  it('Reverse Defense: o servidor re-simula, recompensa uma vez e respeita o desbloqueio', async () => {
+    const { cookie } = await newPlayer('Invasor');
+    expect((await call('match', { action: 'start', stageId: 'R-1', units: [], difficulty: 'dificil' }, { cookie })).status).toBe(403);
+    const start = await call('match', { action: 'start', stageId: 'R-1', units: [] }, { cookie });
+    expect(start.status).toBe(200);
+    const s = start.data;
+    const eng = new ReverseEngine({ stage: REVERSE_STAGES[0], entries: s.entries, difficulty: 'normal', powerUpRand: powerUpRng(s.seed) });
+    const log = attachRecorder(eng);
+    runReverseBot(eng);
+    await raw.query(`update labdefense.matches set started_at = now() - make_interval(secs => $2) where id = $1`, [s.matchId, eng.time]);
+    const body = { action: 'finish', matchId: s.matchId, log, steps: eng.steps };
+    const fin = await call('match', body, { cookie });
+    expect(fin.status).toBe(200);
+    expect(fin.data.reverse).toMatchObject({ won: true, firstWin: true, ec: 150 });
+    expect(fin.data.profile.reverse['R-1']).toEqual(['normal']);
+    expect((await call('match', body, { cookie })).status).toBe(409);
+    expect((await call('me', undefined, { cookie })).data.profile.ec).toBe(150);
+  });
 });

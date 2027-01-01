@@ -35,6 +35,9 @@ export const COMMANDS = [
   'setAutoPriority',
   'setAutoSkipLocked',
   'sellMany',
+  // 1.5
+  'choosePowerUp',
+  'summon',
 ] as const;
 export type CommandName = (typeof COMMANDS)[number];
 
@@ -60,14 +63,29 @@ export function matchRng(seed: number): () => number {
   };
 }
 
+/** 1.5: fluxo aleatório próprio das cartas (não interfere nas cápsulas nem nos modificadores). */
+export const powerUpRng = (seed: number): (() => number) => matchRng((seed ^ 0x5f3759df) >>> 0);
+
+/** O que o gravador e o replay precisam de uma engine (defesa ou Reverse Defense). */
+export interface Replayable {
+  steps: number;
+  readonly isOver: boolean;
+  autoStart: boolean;
+  readonly powerUps: { offer: string[] | null };
+  update(dt: number): void;
+}
+
 /**
  * Passa a registrar os comandos de uma engine (no navegador). Retorna o log, que cresce
  * conforme o jogador age. Os métodos originais continuam sendo chamados normalmente.
  */
-export function attachRecorder(engine: GameEngine): LogEntry[] {
+export function attachRecorder(engine: Replayable): LogEntry[] {
   const log: LogEntry[] = [];
+  const methods = engine as unknown as Record<string, ((...a: unknown[]) => unknown) | undefined>;
   COMMANDS.forEach((name, idx) => {
-    const original = (engine[name] as (...a: unknown[]) => unknown).bind(engine);
+    const method = methods[name];
+    if (!method) return;
+    const original = method.bind(engine);
     Object.defineProperty(engine, name, {
       configurable: false,
       writable: false,
@@ -129,6 +147,12 @@ export function validateLog(raw: unknown): string | null {
       case 'setAutoSkipLocked':
         if (args !== 1 || typeof a !== 'boolean') return 'autoSkipLocked inválido';
         break;
+      case 'choosePowerUp':
+        if (args !== 1 || !isInt(a, 0, 2)) return 'escolha de power-up inválida';
+        break;
+      case 'summon':
+        if (args !== 1 || typeof a !== 'string' || !(a in UNITS)) return 'invocação inválida';
+        break;
       case 'sellMany': {
         if (args < 1 || args > 2) return 'sellMany inválido';
         if (a !== 'selected' && a !== 'economy' && a !== 'all') return 'escopo de venda inválido';
@@ -142,8 +166,8 @@ export function validateLog(raw: unknown): string | null {
   return null;
 }
 
-export interface ReplayResult {
-  engine: GameEngine;
+export interface ReplayResult<E extends Replayable = GameEngine> {
+  engine: E;
   steps: number;
 }
 
@@ -152,19 +176,24 @@ export interface ReplayResult {
  * k são aplicados antes do (k+1)-ésimo update, exatamente como aconteceu no navegador.
  */
 export function replayMatch(config: MatchConfig, autoStart: boolean, log: LogEntry[], stopAt: number): ReplayResult {
-  const engine = new GameEngine(config);
+  return replayOn(new GameEngine(config), autoStart, log, stopAt);
+}
+
+export function replayOn<E extends Replayable>(engine: E, autoStart: boolean, log: LogEntry[], stopAt: number): ReplayResult<E> {
   engine.autoStart = autoStart;
+  const methods = engine as unknown as Record<string, ((...a: unknown[]) => unknown) | undefined>;
   const limit = Math.min(stopAt, MAX_SIM_STEPS);
   let i = 0;
   const applyDue = () => {
     while (i < log.length && log[i][0] === engine.steps) {
       const [, c, ...args] = log[i++];
-      (engine[COMMANDS[c]] as (...a: unknown[]) => unknown).apply(engine, args);
+      methods[COMMANDS[c]]?.apply(engine, args);
     }
   };
   while (!engine.isOver && engine.steps < limit) {
     applyDue();
-    if (engine.isOver) break;
+    // escolha de power-up sem resposta no log: a simulação não avança mais
+    if (engine.isOver || engine.powerUps.offer) break;
     engine.update(STEP);
   }
   if (!engine.isOver) applyDue();

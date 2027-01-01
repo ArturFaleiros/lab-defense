@@ -1,3 +1,4 @@
+import { applyBonus, type StatBonus } from '../data/bonus';
 import { UNITS, type UnitDef, type UnitLevel, type UnitStats } from '../data/units';
 import type { LoadoutEntry } from '../types';
 
@@ -53,7 +54,7 @@ const TAU_BEHAVIORS = new Set(['beam', 'capacitor', 'super']);
  * base → níveis (com ramo) → evolução permanente → característica.
  * Os níveis exclusivos de uma evolução são aplicados antes dos multiplicadores das evoluções.
  */
-export function computeStats(entry: LoadoutEntry, level: number, branch: number): UnitStats {
+export function computeStats(entry: LoadoutEntry, level: number, branch: number, power?: StatBonus): UnitStats {
   const def = UNITS[entry.id];
   const s: UnitStats = { ...def.base };
   const levels = levelsFor(entry);
@@ -76,6 +77,9 @@ export function computeStats(entry: LoadoutEntry, level: number, branch: number)
   }
   // Circuito RL: τ = L/R é derivado (nunca definido diretamente)
   if (def.behavior === 'zone') s.tau = s.inductance / s.resistance;
+  // 1.5: ancestralidade (geral, depois específica) e, por último, os power-ups da partida
+  for (const a of entry.ancestry ?? []) applyBonus(def, s, a.bonus);
+  if (power) applyBonus(def, s, power);
   return s;
 }
 
