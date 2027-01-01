@@ -4,8 +4,10 @@ import { configureSound, playSfx } from './audio/sfx';
 import { ACHIEVEMENTS } from './data/achievements';
 import { STAGE_BY_ID, type StageDef } from './data/stages';
 import { UNITS } from './data/units';
+import { REVERSE_BY_ID } from './data/reverse';
 import { GameEngine } from './engine/GameEngine';
-import { attachRecorder, matchRng, type LogEntry } from './engine/replay';
+import { ReverseEngine } from './engine/ReverseEngine';
+import { attachRecorder, matchRng, powerUpRng, type LogEntry } from './engine/replay';
 import { buildConfig, endlessStage, isEndless } from './engine/setup';
 import { api, ApiError, type PlayerResponse } from './net/api';
 import { invalidateRankings } from './net/rankingCache';
@@ -27,6 +29,8 @@ export type Screen =
   | { id: 'campaign' }
   | { id: 'modes' }
   | { id: 'lab' }
+  | { id: 'ancestry' }
+  | { id: 'reverse' }
   | { id: 'loadout'; stageId: string; difficulty?: Difficulty }
   | { id: 'match' }
   | { id: 'result' }
@@ -64,6 +68,8 @@ export interface SessionState {
   difficulty: Difficulty;
   /** cápsula sendo exibida (animação de abertura) */
   capsule: CapsuleView | null;
+  /** 1.5: invasão em andamento (Reverse Defense) */
+  invasion: Invasion | null;
   /* ---- servidor ---- */
   auth: AuthState;
   nick: string | null;
@@ -73,6 +79,13 @@ export interface SessionState {
   busy: 'start' | 'verify' | null;
   netError: string | null;
   ban: BanInfo | null;
+}
+
+export interface Invasion {
+  engine: ReverseEngine;
+  difficulty: Difficulty;
+  /** recompensa confirmada pelo servidor (null até o fim da verificação) */
+  reward: { won: boolean; ec: number; xp: number; firstWin: boolean } | null;
 }
 
 export interface CapsuleView {
@@ -92,7 +105,7 @@ export interface CapsuleView {
 }
 
 interface ActiveMatch {
-  engine: GameEngine;
+  engine: GameEngine | ReverseEngine;
   matchId: string;
   log: LogEntry[];
   sent: boolean;
@@ -123,6 +136,7 @@ class GameSession extends Store<SessionState> {
       saveFailed: false,
       difficulty: 'normal',
       capsule: null,
+      invasion: null,
       auth: 'loading',
       nick: null,
       accessCode: null,
@@ -143,6 +157,7 @@ class GameSession extends Store<SessionState> {
   }
 
   go(screen: Screen): void {
+    if (this.snap.invasion && screen.id !== 'reverse') this.snap.invasion.engine.paused = true;
     if (this.snap.engine && screen.id !== 'match' && !this.snap.engine.isOver) this.snap.engine.setPaused(true);
     this.set({ screen });
   }
@@ -275,6 +290,13 @@ class GameSession extends Store<SessionState> {
     return true;
   }
 
+  /** 1.5: o servidor valida, consome o ponto e grava; só então o nó aparece desbloqueado. */
+  async unlockAncestry(node: string): Promise<boolean> {
+    const r = await this.act(() => api.ancestryUnlock(node));
+    if (r) playSfx('upgrade');
+    return !!r;
+  }
+
   chooseTrait(id: UnitId, trait: TraitId | null): void {
     void this.act(() => api.trait(id, trait));
   }
@@ -315,7 +337,9 @@ class GameSession extends Store<SessionState> {
     } finally {
       this.set({ busy: null });
     }
-    const engine = new GameEngine(buildConfig(stage, start.entries, start.showDamage, start.difficulty ?? 'normal', matchRng(start.seed)));
+    const engine = new GameEngine(
+      buildConfig(stage, start.entries, start.showDamage, start.difficulty ?? 'normal', matchRng(start.seed), start.powerUps ? powerUpRng(start.seed) : undefined),
+    );
     engine.autoStart = start.autoStart;
     const log = attachRecorder(engine);
     const active: ActiveMatch = { engine, matchId: start.matchId, log, sent: false };
@@ -337,6 +361,45 @@ class GameSession extends Store<SessionState> {
       capsule: null,
       screen: { id: 'match' },
     });
+  }
+
+  /* ---------- 1.5: Reverse Defense ---------- */
+
+  async startInvasion(stageId: string, difficulty: Difficulty): Promise<void> {
+    const stage = REVERSE_BY_ID[stageId];
+    if (!stage || this.snap.busy) return;
+    this.set({ busy: 'start' });
+    await this.flushSettings();
+    await this.abandonMatch();
+    let start;
+    try {
+      start = await api.startMatch(stageId, [], difficulty);
+    } catch (e) {
+      this.set({ busy: null });
+      this.onNetError(e);
+      return;
+    }
+    const engine = new ReverseEngine({ stage, entries: start.entries, difficulty, powerUpRand: powerUpRng(start.seed) });
+    const log = attachRecorder(engine);
+    const active: ActiveMatch = { engine, matchId: start.matchId, log, sent: false };
+    this.#active = active;
+    // o fim é observado pela própria loja da engine
+    const off = engine.subscribe(() => {
+      if (!engine.isOver) return;
+      off();
+      window.setTimeout(() => void this.finishMatch(active), 900);
+    });
+    registerTickable(engine);
+    this.set({ busy: null, invasion: { engine, difficulty, reward: null }, screen: { id: 'reverse' } });
+  }
+
+  leaveInvasion(): void {
+    const inv = this.snap.invasion;
+    if (!inv) return;
+    const pending = inv.engine.isOver ? Promise.resolve() : this.abandonMatch();
+    unregisterTickable(inv.engine);
+    this.set({ invasion: null });
+    void pending;
   }
 
   restartMatch(): void {
@@ -401,7 +464,7 @@ class GameSession extends Store<SessionState> {
     if (this.snap.engine) this.set({ engine: null, screen: { id: isEndless(this.snap.stage?.id ?? '') ? 'modes' : 'campaign' } });
     if (!a || a.sent) return;
     a.sent = true;
-    if (!a.engine.stats.capsules.some((c) => c.got)) {
+    if (a.engine instanceof ReverseEngine || !a.engine.stats.capsules.some((c) => c.got)) {
       // o infinito conta a wave em que a pessoa parou: o ranking pode ter mudado
       void api
         .finishMatch({ matchId: a.matchId, log: a.log, steps: a.engine.steps }, true)
@@ -420,13 +483,20 @@ class GameSession extends Store<SessionState> {
       e.onEvent = null;
       unregisterTickable(e);
     }
+    const inv = this.snap.invasion;
+    if (inv) {
+      unregisterTickable(inv.engine);
+      this.snap = { ...this.snap, invasion: null };
+    }
     this.#active = null;
   }
 
   private async finishMatch(a: ActiveMatch): Promise<void> {
-    if (this.#active !== a || a.sent || !this.snap.stage) return;
-    a.sent = true;
+    if (this.#active !== a || a.sent) return;
     const engine = a.engine;
+    if (engine instanceof ReverseEngine) return this.finishInvasion(a, engine);
+    if (!this.snap.stage) return;
+    a.sent = true;
     unregisterTickable(engine);
     const won = engine.phase === 'won';
     const waves = won ? engine.totalWaves : Math.max(0, engine.wave);
@@ -441,6 +511,23 @@ class GameSession extends Store<SessionState> {
       this.onNetError(e);
       this.endEngine();
       this.set({ engine: null, capsule: null, screen: { id: isEndless(this.snap.stage?.id ?? '') ? 'modes' : 'campaign' } });
+    } finally {
+      this.set({ busy: null });
+    }
+  }
+
+  private async finishInvasion(a: ActiveMatch, engine: ReverseEngine): Promise<void> {
+    a.sent = true;
+    unregisterTickable(engine);
+    this.set({ busy: 'verify' });
+    try {
+      const r = await api.finishMatch({ matchId: a.matchId, log: a.log, steps: engine.steps, claimed: { won: engine.phase === 'won', waves: engine.wave, kills: engine.kills } });
+      invalidateRankings();
+      this.applyPlayer(r);
+      const inv = this.snap.invasion;
+      if (inv?.engine === engine) this.set({ invasion: { ...inv, reward: r.reverse ?? null } });
+    } catch (e) {
+      this.onNetError(e);
     } finally {
       this.set({ busy: null });
     }

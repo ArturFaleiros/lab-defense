@@ -66,6 +66,7 @@ export interface StartResponse {
   entries: LoadoutEntry[];
   autoStart: boolean;
   showDamage: boolean;
+  powerUps?: boolean;
 }
 
 export interface FinishResponse extends PlayerResponse {
@@ -73,6 +74,8 @@ export interface FinishResponse extends PlayerResponse {
   summary: MatchSummary | null;
   capsules: { roll: CapsuleRoll; ec: number; newSecret: boolean }[];
   mismatch: boolean;
+  /** 1.5: resultado verificado de uma invasão */
+  reverse?: { won: boolean; ec: number; xp: number; firstWin: boolean };
 }
 
 export const api = {
@@ -85,6 +88,7 @@ export const api = {
   trait: (unit: UnitId, trait: TraitId | null) => req<PlayerResponse>('profile', 'POST', { action: 'trait', unit, trait }),
   loadout: (units: UnitId[]) => req<PlayerResponse>('profile', 'POST', { action: 'loadout', units }),
   settings: (settings: Partial<Profile['settings']>) => req<PlayerResponse>('profile', 'POST', { action: 'settings', settings }),
+  ancestryUnlock: (node: string) => req<PlayerResponse>('profile', 'POST', { action: 'ancestry_unlock', node }),
   reset: () => req<PlayerResponse>('profile', 'POST', { action: 'reset' }),
   rotateCode: () => req<PlayerResponse>('profile', 'POST', { action: 'rotate_code' }),
   quiz: (stageId: string, choice: number) =>

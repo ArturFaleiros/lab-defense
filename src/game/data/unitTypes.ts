@@ -125,6 +125,16 @@ export interface UnitStats {
   /** forno: dano extra por inimigo adicional na área e o teto */
   cluster: number;
   clusterMax: number;
+  /* ---------- 1.5 (multiplicadores, partem de 1) ---------- */
+  /** vida e deslocamento (Reverse Defense) */
+  life: number;
+  moveSpeed: number;
+  /** dano e duração das habilidades ativas */
+  abilityPower: number;
+  abilityDur: number;
+  /** duração do calor/ionização e do grampeamento */
+  dotDur: number;
+  clamp: number;
 }
 
 export const ZERO_STATS: UnitStats = {
@@ -182,6 +192,12 @@ export const ZERO_STATS: UnitStats = {
   markDur: 0,
   cluster: 0,
   clusterMax: 0,
+  life: 1,
+  moveSpeed: 1,
+  abilityPower: 1,
+  abilityDur: 1,
+  dotDur: 1,
+  clamp: 1,
 };
 
 export const stats = (p: Partial<UnitStats>): UnitStats => ({ ...ZERO_STATS, ...p });

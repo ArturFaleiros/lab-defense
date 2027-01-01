@@ -43,11 +43,12 @@ export function bestSpot(eng: GameEngine, id: UnitId): { x: number; y: number } 
 
 export function botStep(eng: GameEngine, opts: BotOptions, state: { next: number }): void {
   if (eng.isOver) return;
+  if (eng.powerUps.offer) eng.choosePowerUp(0);
   // posicionar
   while (state.next < opts.order.length && eng.units.length < opts.maxUnits) {
     const id = opts.order[state.next];
     const entry = eng.entryFor(id);
-    if (!entry || eng.countOf(id) >= UNITS[id].limit) {
+    if (!entry || eng.countOf(id) >= eng.limitOf(id)) {
       state.next++;
       continue;
     }

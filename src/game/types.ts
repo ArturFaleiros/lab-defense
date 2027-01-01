@@ -113,4 +113,6 @@ export interface LoadoutEntry {
   id: UnitId;
   tier: Tier;
   trait: TraitId | null;
+  /** 1.5: bônus permanentes de ancestralidade, na ordem de aplicação (fotografados no início da partida) */
+  ancestry?: { tree: 'geral' | DamageType; bonus: import('./data/bonus').StatBonus }[];
 }

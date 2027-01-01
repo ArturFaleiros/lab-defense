@@ -184,6 +184,7 @@ export function buildConfig(
   showDamage: boolean,
   difficulty: Difficulty = 'normal',
   rand?: () => number,
+  powerUpRand?: () => number,
 ): MatchConfig {
   if (isEndless(stage.id)) {
     return {
@@ -196,6 +197,7 @@ export function buildConfig(
       difficulty: null,
       capsules: true,
       rand,
+      powerUpRand,
     };
   }
   const d = DIFFICULTIES[difficulty];
@@ -217,5 +219,6 @@ export function buildConfig(
     typeResist: rollTypeResist(rand ?? rng(stage.id.length * 131 + difficulty.length), difficulty),
     blocked: stage.blocked ?? [],
     rand,
+    powerUpRand,
   };
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { FlaskConical, Infinity as InfinityIcon, Lock, Play, Skull, Wrench } from 'lucide-react';
+import { FlaskConical, Infinity as InfinityIcon, Lock, Play, Skull, Swords, Wrench } from 'lucide-react';
+import { TREES } from '../data/ancestry';
 import { MAPS } from '../data/maps';
 import { STAGES } from '../data/stages';
 import { ENDLESS_PREFIX } from '../engine/setup';
@@ -11,7 +12,8 @@ import { MapPreview } from './common';
 import { Podium } from './Podium';
 import { Button } from '../../components/ui';
 
-const EXTRA = STAGES.filter((s) => s.mode !== 'campaign');
+const EXTRA = STAGES.filter((s) => s.mode !== 'campaign' && !s.tech);
+const TECH = STAGES.filter((s) => s.tech);
 
 export function ModesScreen() {
   const { profile } = useSession();
@@ -19,7 +21,7 @@ export function ModesScreen() {
   const endlessOpen = !!profile.stages['1-3']?.cleared;
   const [map, setMap] = useState<MapId>(maps[maps.length - 1] ?? 'placa');
   const [sel, setSel] = useState<string | null>(null);
-  const extra = EXTRA.find((s) => s.id === sel);
+  const extra = [...EXTRA, ...TECH].find((s) => s.id === sel);
 
   return (
     <div className="gd-page">
@@ -31,6 +33,37 @@ export function ModesScreen() {
       </div>
 
       <div className="gd-modes">
+        <section className="gd-card gd-mode">
+          <h3 className="gd-h3">
+            <Swords size={18} /> Reverse Defense — Invasão do Núcleo
+          </h3>
+          <p className="gd-text">Você é o invasor: invoque suas unidades, derrube as torres e destrua o núcleo adversário.</p>
+          <Button variant="primary" icon={<Play />} onClick={() => session.go({ id: 'reverse' })}>
+            Escolher fase
+          </Button>
+        </section>
+
+        <section className="gd-card gd-mode">
+          <h3 className="gd-h3">
+            <Wrench size={18} /> Desafios técnicos por tipo
+          </h3>
+          <p className="gd-text">Só unidades do tipo, sem farm, eliminações pagam +200%. Vitória rende Pontos de Colheita: 1 (Normal), 2 (Difícil), 4 (Impossível).</p>
+          <div className="gd-modelist">
+            {TECH.map((s) => {
+              const open = !s.requires || !!profile.stages[s.requires]?.cleared;
+              return (
+                <button key={s.id} type="button" className={`gd-modeitem${sel === s.id ? ' is-sel' : ''}`} onClick={() => setSel(s.id)}>
+                  <span className="gd-dot" style={{ background: TREES[s.tech!].color }} />
+                  <div>
+                    <strong>{s.name}</strong>
+                    <span>{s.concept}</span>
+                  </div>
+                  {open ? <span className="gd-muted mono">{profile.stages[s.id]?.cleared ? `${profile.stages[s.id].stars}★` : 'novo'}</span> : <Lock size={14} />}
+                </button>
+              );
+            })}
+          </div>
+        </section>
         <section className="gd-card gd-mode">
           <h3 className="gd-h3">
             <InfinityIcon size={18} /> Modo infinito

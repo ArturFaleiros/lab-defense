@@ -1,5 +1,7 @@
+import { REVERSE_BY_ID, REVERSE_STAGES } from '../data/reverse';
 import { ACHIEVEMENTS } from '../data/achievements';
-import { DIFFICULTIES } from '../data/difficulty';
+import { ancestrySources, emptyAncestry, sanitizeAncestry, TREE_ORDER, type Ancestry, type TreeId } from '../data/ancestry';
+import { DIFFICULTIES, DIFFICULTY_ORDER } from '../data/difficulty';
 import { QUIZZES } from '../data/knowledge';
 import { CAMPAIGN, STAGE_BY_ID, type Objective, type StageDef } from '../data/stages';
 import { TRAITS, TRAIT_ORDER } from '../data/traits';
@@ -106,6 +108,10 @@ export interface Profile {
     placed: number;
   };
   history: HistoryEntry[];
+  /** 1.5: pontos de colheita e melhorias permanentes */
+  ancestry: Ancestry;
+  /** 1.5: dificuldades vencidas em cada fase do Reverse Defense */
+  reverse: Record<string, Difficulty[]>;
   settings: { sound: boolean; volume: number; showDamage: boolean; autoStart: boolean };
 }
 
@@ -139,6 +145,8 @@ export function defaultProfile(): Profile {
       placed: 0,
     },
     history: [],
+    ancestry: emptyAncestry(),
+    reverse: {},
     settings: { sound: true, volume: 0.6, showDamage: true, autoStart: false },
   };
 }
@@ -227,6 +235,12 @@ export function sanitize(raw: unknown): Profile {
     },
     stats: { ...base.stats, ...(typeof r.stats === 'object' ? r.stats : {}) },
     history: Array.isArray(r.history) ? r.history.slice(0, 20) : [],
+    ancestry: sanitizeAncestry(r.ancestry),
+    reverse: Object.fromEntries(
+      Object.entries(r.reverse ?? {})
+        .filter(([id, v]) => id in REVERSE_BY_ID && Array.isArray(v))
+        .map(([id, v]) => [id, DIFFICULTY_ORDER.filter((d) => (v as Difficulty[]).includes(d))]),
+    ),
     settings: { ...base.settings, ...(typeof r.settings === 'object' ? r.settings : {}) },
   };
 }
@@ -296,7 +310,12 @@ export function nextCampaignStage(p: Profile): StageDef {
 }
 
 export function loadoutEntries(p: Profile, ids: UnitId[] = p.loadout): LoadoutEntry[] {
-  return ids.map((id) => ({ id, tier: p.tiers[id] ?? 0, trait: p.traits[id] ?? null }));
+  return ids.map((id) => {
+    const entry: LoadoutEntry = { id, tier: p.tiers[id] ?? 0, trait: p.traits[id] ?? null };
+    const ancestry = ancestrySources(p.ancestry.unlocked, id);
+    if (ancestry.length) entry.ancestry = ancestry;
+    return entry;
+  });
 }
 
 /** Mapas disponíveis no modo infinito: os dos capítulos já alcançados. */
@@ -355,6 +374,8 @@ export interface RewardReport {
   quizPending: boolean;
   /** cápsulas sorteadas na partida (sorteio cru registrado pela engine) */
   capsules: CapsuleRoll[];
+  /** 1.5: pontos de colheita que o servidor creditou */
+  harvest?: TreeId[];
   /** 1.2: recompensa que o SERVIDOR concedeu em cada cápsula aberta (§15.3) */
   capsuleGrants?: CapsuleGrantSummary[];
 }
@@ -626,6 +647,69 @@ export function answerQuiz(prev: Profile, stageId: string, correct: boolean): { 
   }
   const achievements = grantAchievements(p, null);
   return { profile: p, ec, achievements };
+}
+
+/* ---------------- 1.5: pontos de colheita ---------------- */
+
+const TECH_REWARD: Record<Difficulty, number> = { normal: 1, dificil: 2, impossivel: 4 };
+
+/** Quantos pontos uma vitória concede (0 = nenhum). */
+export function harvestAmount(stage: StageDef | undefined, difficulty: Difficulty): number {
+  if (!stage) return 0;
+  if (stage.tech) return TECH_REWARD[difficulty];
+  if (stage.mode !== 'campaign') return 0;
+  return difficulty === 'dificil' ? 1 : difficulty === 'impossivel' ? 3 : 0;
+}
+
+/**
+ * Credita os pontos de colheita de uma vitória VERIFICADA. Idempotente por `matchId`.
+ * Campanha: cada ponto sorteia a própria categoria (1/6). Desafio técnico: categoria do tipo.
+ */
+export function grantHarvest(
+  prev: Profile,
+  matchId: string,
+  stage: StageDef | undefined,
+  difficulty: Difficulty,
+  rand: () => number,
+): { profile: Profile; gained: TreeId[] } {
+  const amount = harvestAmount(stage, difficulty);
+  if (!amount || prev.ancestry.claimed.includes(matchId)) return { profile: prev, gained: [] };
+  const p: Profile = structuredClone(prev);
+  const gained: TreeId[] = [];
+  for (let i = 0; i < amount; i++) {
+    const tree = stage!.tech ?? TREE_ORDER[Math.min(TREE_ORDER.length - 1, Math.floor(rand() * TREE_ORDER.length))];
+    p.ancestry.points[tree]++;
+    gained.push(tree);
+  }
+  p.ancestry.claimed = [...p.ancestry.claimed, matchId].slice(-500);
+  return { profile: p, gained };
+}
+
+/* ---------------- 1.5: Reverse Defense ---------------- */
+
+/** Fases em sequência; cada dificuldade exige a vitória na anterior. */
+export function isReverseUnlocked(p: Profile, id: string, difficulty: Difficulty): boolean {
+  const i = REVERSE_STAGES.findIndex((s) => s.id === id);
+  if (i < 0) return false;
+  const stageOpen = i === 0 || !!p.reverse[REVERSE_STAGES[i - 1].id]?.includes('normal');
+  const d = DIFFICULTY_ORDER.indexOf(difficulty);
+  return stageOpen && (d === 0 || !!p.reverse[id]?.includes(DIFFICULTY_ORDER[d - 1]));
+}
+
+/** Recompensa de uma vitória verificada: integral na primeira, 25% do base nas repetições. */
+export function applyReverse(prev: Profile, id: string, difficulty: Difficulty, won: boolean): { profile: Profile; ec: number; xp: number; firstWin: boolean } {
+  const stage = REVERSE_BY_ID[id];
+  if (!stage || !won) return { profile: prev, ec: 0, xp: 0, firstWin: false };
+  const p: Profile = structuredClone(prev);
+  const done = p.reverse[id] ?? [];
+  const firstWin = !done.includes(difficulty);
+  const mul = firstWin ? DIFFICULTIES[difficulty].reward : 0.25;
+  const ec = Math.round(stage.reward.ec * mul);
+  const xp = Math.round(stage.reward.xp * mul);
+  p.ec += ec;
+  p.xp += xp;
+  if (firstWin) p.reverse[id] = [...done, difficulty];
+  return { profile: p, ec, xp, firstWin };
 }
 
 /* ---------------- Coleção ---------------- */

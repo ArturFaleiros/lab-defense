@@ -5,7 +5,7 @@ import { MODIFIERS } from '../data/difficulty';
 import { SYNERGY_BY_ID } from '../data/synergies';
 import { RARITIES, UNITS, type UnitStats } from '../data/units';
 import type { GameEngine, UnitInst } from '../engine/GameEngine';
-import { capacitorCycle, computeStats, levelsFor, maxLevel, needsBranch, rlSteadyDps, upgradeCost } from '../engine/stats';
+import { capacitorCycle, levelsFor, maxLevel, needsBranch, rlSteadyDps, upgradeCost } from '../engine/stats';
 import type { LoadoutEntry, TargetPriority } from '../types';
 import { ClassTags, fmt, Meter, pct, UnitIcon } from './common';
 import { EffectRow } from './effects';
@@ -256,8 +256,14 @@ function StatSheet({ eng, u }: { eng: GameEngine; u: UnitInst }) {
               {fmt(b.leveledDamage, 1)} {upgradeDelta > 0.05 ? <em className="gd-sheet__up">(+{fmt(upgradeDelta, 1)})</em> : null}
             </td>
           </tr>
+          {eng.damageLayers(u).map((l) => (
+            <tr key={l.label}>
+              <th>{l.label}</th>
+              <td className="mono">{Math.abs(l.mul - 1) > 0.0005 ? `×${fmt(l.mul, 3)} → ${fmt(l.damage, 1)}` : '—'}</td>
+            </tr>
+          ))}
           <tr className="gd-sheet__sep">
-            <th>Multiplicador total</th>
+            <th>Modificadores e auras em combate</th>
             <td className="mono">
               ×{fmt(b.damageMul, 3)} {Math.abs(modPct) > 0.5 ? <em className={modPct > 0 ? 'gd-sheet__up' : 'gd-sheet__down'}>({modPct > 0 ? '+' : ''}{Math.round(modPct)}%)</em> : null}
             </td>
@@ -269,6 +275,26 @@ function StatSheet({ eng, u }: { eng: GameEngine; u: UnitInst }) {
           <tr className="gd-sheet__final">
             <th>DPS real</th>
             <td className="mono">{fmt(b.dps, 1)}</td>
+          </tr>
+          <tr>
+            <th>Alcance final</th>
+            <td className="mono">{fmt(eng.rangeOf(u))}</td>
+          </tr>
+          {u.stats.splash > 0 && (
+            <tr>
+              <th>Raio de efeito</th>
+              <td className="mono">{fmt(u.stats.splash)}</td>
+            </tr>
+          )}
+          {(u.stats.stun > 0 || u.stats.slowDur > 0) && (
+            <tr>
+              <th>Duração de controle</th>
+              <td className="mono">{fmt(u.stats.stun || u.stats.slowDur, 2)} s</td>
+            </tr>
+          )}
+          <tr>
+            <th>Ataques por segundo</th>
+            <td className="mono">{b.finalInterval > 0 && Number.isFinite(b.finalInterval) ? fmt(1 / b.finalInterval, 2) : '—'}</td>
           </tr>
           <tr>
             <th>Intervalo de ataque</th>
@@ -508,7 +534,7 @@ export function UnitPanel({ eng, u, onClose }: { eng: GameEngine; u: UnitInst; o
   const rows = statRows(u.entry);
   const cost = upgradeCost(u.entry, u.level);
   const branchStep = needsBranch(def, u.level);
-  const next = cost !== null && !branchStep ? computeStats(u.entry, u.level + 1, u.branch) : null;
+  const next = cost !== null && !branchStep ? eng.statsFor(u.entry, u.level + 1, u.branch) : null;
   const nextLv = levelsFor(u.entry)[u.level];
   const trait = u.entry.trait ? TRAITS[u.entry.trait] : null;
   const canPay = cost !== null && eng.credits >= cost;

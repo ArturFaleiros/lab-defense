@@ -3,7 +3,6 @@ import { MODIFIERS } from '../data/difficulty';
 import { DAMAGE_LABEL, UNITS } from '../data/units';
 import type { EnemyInst, Fx, GameEngine, UnitInst } from '../engine/GameEngine';
 import { rng } from '../engine/geometry';
-import { computeStats } from '../engine/stats';
 import type { UnitId, Vec } from '../types';
 import { drawEnemy, drawUnit } from './sprites';
 
@@ -778,7 +777,7 @@ export class Renderer {
     const auraOnly = AURA_ONLY.has(def.behavior);
     // prévia com a evolução e a característica da conta, como a unidade nascerá
     const own = eng.entryFor(id);
-    const stats = own ? computeStats(own, 0, 0) : def.base;
+    const stats = own ? eng.statsFor(own, 0, 0) : def.base;
     const r = auraOnly ? stats.aura : stats.range;
     ctx.fillStyle = `rgba(${col},0.08)`;
     ctx.strokeStyle = `rgba(${col},0.7)`;

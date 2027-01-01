@@ -5,6 +5,7 @@ import { ENEMIES } from '../data/enemies';
 import { RARITIES, UNITS } from '../data/units';
 import type { GameEngine } from '../engine/GameEngine';
 import { placeCost } from '../engine/stats';
+import { PowerUpOverlay } from './PowerUpOverlay';
 import { useBoard } from './useBoard';
 import { session, useEngineVersion, useSession } from '../session';
 import type { EnemyId, TargetPriority, UnitId, Vec } from '../types';
@@ -308,7 +309,8 @@ function UnitBar({ eng, placing, onPick }: { eng: GameEngine; placing: UnitId | 
         const def = UNITS[entry.id];
         const cost = placeCost(entry);
         const count = eng.countOf(entry.id);
-        const full = count >= def.limit;
+        const limit = def.limit * (eng.config.stage.limitMul ?? 1);
+        const full = count >= limit;
         const poor = eng.credits < cost;
         return (
           <button
@@ -326,7 +328,7 @@ function UnitBar({ eng, placing, onPick }: { eng: GameEngine; placing: UnitId | 
               {cost}
             </span>
             <span className="gd-ucard__count mono">
-              {count}/{def.limit}
+              {count}/{limit}
             </span>
           </button>
         );
@@ -545,6 +547,9 @@ export function MatchScreen({ engine: eng, onExit }: { engine: GameEngine; onExi
           />
           <BossBar eng={eng} />
           <CapsuleOverlay />
+          {eng.powerUps.offer && !capsuleOpen && (
+            <PowerUpOverlay offer={eng.powerUps.offer} chosen={eng.powerUps.chosen} onPick={(i) => eng.choosePowerUp(i)} />
+          )}
           {/* §8: barra de habilidades no canto inferior esquerdo, fora da pista */}
           <AbilityBar eng={eng} onFocus={(uid) => setSelected(uid)} />
           {/* §7.6: equivalente da tecla X para toque */}
